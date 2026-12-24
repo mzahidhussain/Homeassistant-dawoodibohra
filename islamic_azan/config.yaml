@@ -1,5 +1,5 @@
 name: Azan and Surah
-version: "0.3.2"
+version: "0.3.3"
 slug: islamic_azan
 description: Azan at prayer times, two daily surahs, and Islamic event alerts on your speakers
 arch:

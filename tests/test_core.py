@@ -36,6 +36,13 @@ class Schedule(unittest.TestCase):
             {"fajr": "06:54", "zawaal": "12:01", "zohr_end": "13:07", "maghrib_notice": "15:46", "maghrib": "15:56", "surah1": "08:00", "surah2": "20:00"})
         self.assertEqual(i["events"]["message"], "Today: A. Tomorrow: B")
 
+    def test_only_today_and_tomorrow(self):
+        ev = {"2026-12-23": ["past"], "2026-12-26": ["later"]}; day = dt.date(2026, 12, 24)
+        self.assertEqual(core.event_text(ev, day, True), "")
+        ev.update({"2026-12-24": ["now"], "2026-12-25": ["next"]})
+        self.assertEqual(core.event_text(ev, day, True), "Today: now. Tomorrow: next")
+        self.assertEqual(core.event_text(ev, day, False), "Today: now")
+
     def test_summer_time(self):
         self.assertEqual(self.times("2027-06-15", fajr="03:23")["fajr"]["at"].astimezone(UTC).strftime("%H:%M"), "02:13")
 

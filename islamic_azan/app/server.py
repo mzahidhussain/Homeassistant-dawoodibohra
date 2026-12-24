@@ -150,7 +150,8 @@ class App:
                 {"id": i["id"], "label": i["label"], "time": i["at"].strftime("%H:%M"), "past": i["at"] < dt.datetime.now(tz),
                  "enabled": i["enabled"]} for i in core.day_items(self.settings, self.feed, d)]})
         current = self.feed.get("place") == core.place_key(self.settings["location"])
-        coming = [{"date": d, "names": v, "hijri": self.feed["hijri"].get(d, "")} for d, v in sorted(self.feed.get("events", {}).items()) if d >= today.isoformat()]
+        near = [(today + dt.timedelta(n)).isoformat() for n in range(2)]     # today and tomorrow only
+        coming = [{"date": d, "names": self.feed["events"][d], "hijri": self.feed["hijri"].get(d, "")} for d in near if d in self.feed.get("events", {})]
         return {"settings": self.settings, "labels": {p[0]: {"label": p[1], "kind": p[4]} for p in core.PRAYERS},
                 "library": self.library, "days": days, "events": coming, "history": self.state["history"][:15],
                 "feed": {"ok": current, "fetched": self.feed.get("fetched"), "until": max(self.feed["times"]) if current else None, "error": self.feed_error}}
@@ -331,6 +332,8 @@ class App:
         for item in core.day_items(s, self.feed, day):
             if item["id"] == want:
                 return web.json_response({"results": list(await self.run(item, True))})
+        if want == "events":
+            return bad("There is no Islamic event today or tomorrow, so there is nothing to announce")
         return bad("Nothing to test yet. Check that the prayer times have loaded")
 
     async def h_stop(self, _):

@@ -1,5 +1,8 @@
 # Changes
 
+## 0.3.3
+- Islamic events: only today and tomorrow are shown and announced, with Test and Stop buttons.
+
 ## 0.3.2
 - Add an MP3, web link or YouTube link right beside each surah and azan.
 - Removed the Alexa phrase box.

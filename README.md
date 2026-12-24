@@ -20,7 +20,7 @@ It needs Home Assistant OS (or a Supervised install), because other installs do 
 | Maghrib notice | spoken 10 minutes before |
 | Maghrib azan | on time |
 | Two surahs | at the times and on the days you choose |
-| Islamic events | phone alert or spoken, on the day and the day before |
+| Islamic events | phone alert or spoken, for today and tomorrow only |
 
 - Prayer times, Islamic dates and events come from the public feed at mumineen.org for the masjid or city you choose. A year is saved, so azan still plays if the website is down. It is refreshed weekly.
 - If an azan is playing when a surah is due, the surah waits. An azan or notice that is due during a surah stops the surah.

@@ -92,9 +92,9 @@ fieldset{border:0;padding:0;margin:0 0 14px;display:grid;grid-template-columns:r
 
 <section data-tab="Prayers" class="band"><div><h2>Prayer times</h2><div id="prayers"></div></div></section>
 <section data-tab="Surahs" class="band zone"><div><h2>Daily surahs</h2><p class="soft">For each surah, choose a saved recording or add your own, set the time and days, tick its name to turn it on, then save.</p><div id="surahs"></div></div></section>
-<section data-tab="Events" class="band"><div><h2>Islamic event alerts</h2><label class="tick"><input type="checkbox" id="evOn"> Tell me about events</label><label class="tick"><input type="checkbox" id="evBefore"> Also the day before</label>
+<section data-tab="Events" class="band"><div><h2>Islamic event alerts</h2><p class="soft">Only events for today and tomorrow are shown and announced. On days with no event, nothing is said.</p><ul id="coming"></ul><label class="tick"><input type="checkbox" id="evOn"> Tell me about events</label><label class="tick"><input type="checkbox" id="evBefore"> Also announce tomorrow's events</label>
 <div class="grid"><div><label for="evTime">Time</label><input id="evTime" type="time"></div></div><h3 style="margin-top:14px">Phones</h3><div id="evPhones"></div><h3>Speak on</h3><div id="evSpeakers"></div>
-<details><summary>Coming events</summary><ul id="coming"></ul></details></div></section>
+<div id="evTest"></div></div></section>
 <section data-tab="Today" class="band zone"><div><h2>What has played</h2><ul id="history"></ul></div></section>
 <div id="savebar" class="row"><button class="go" id="save">Save settings</button><span class="soft" id="dirty"></span></div>
 <script>{
@@ -128,7 +128,7 @@ function hist(){$('history').replaceChildren(...V.history.map(h=>el('li',{textCo
 const nice=d=>new Date(d+'T12:00:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})
 function head(){const d=V.days[0];$('date').textContent=nice(d.date);$('where').textContent=(d.hijri?d.hijri+'H, ':'')+S.location.name
  let next=false;$('today').replaceChildren(...d.items.filter(i=>i.id!=='events').map(i=>{const n=!next&&!i.past&&i.enabled;if(n)next=true;return el('div',{className:(n?'next ':'')+(i.enabled?'':'off')},el('b',{textContent:i.time}),i.label)}))
- const e=V.events.find(x=>x.date===d.date);$('todayEvents').replaceChildren(el('p',{textContent:e?'Today: '+e.names.join(', '):'No Islamic event listed for today.',style:'margin-top:14px'}))
+ const e=V.events.find(x=>x.date===d.date);const m=V.events.find(x=>x.date===V.days[1].date);$('todayEvents').replaceChildren(el('p',{textContent:(e?'Today: '+e.names.join(', '):'No Islamic event today')+'. '+(m?'Tomorrow: '+m.names.join(', '):'None tomorrow')+'.',style:'margin-top:14px'}))
  $('feed').textContent=(V.feed.ok?'Times are saved until '+nice(V.feed.until)+'. ':'No times saved for this place yet. ')+V.feed.error;$('feed').className=V.feed.ok&&!V.feed.error?'soft':'bad'}
 function draw(){head();hist();$('enabled').checked=S.enabled;$('volume').value=S.volume
  $('speakers').replaceChildren(speakerTicks(S.speakers));for(const g of ['Google','Alexa']){const n=D.speakers.filter(s=>s.group===g).length;$(g+'State').textContent=n?n+' connected':'Not connected yet'}
@@ -140,7 +140,8 @@ function draw(){head();hist();$('enabled').checked=S.enabled;$('volume').value=S
  $('surahs').replaceChildren(...S.surahs.map(p=>el('div',{className:'item'},el('div',{className:'row'},tick(p.name,p.enabled,v=>p.enabled=v),test(p.id)),el('div',{className:'grid'},field('Name',inp({value:p.name},v=>p.name=v)),field('Time',inp({type:'time',value:p.time},v=>p.time=v)),audioPick(p)),adder(p,true),el('div',{},...['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((d,n)=>tick(d,p.days.includes(n),on=>p.days=on?[...p.days,n]:p.days.filter(x=>x!==n)))),own(p))))
  const e=S.events;$('evOn').checked=e.enabled;$('evBefore').checked=e.day_before;$('evTime').value=e.time;$('evSpeakers').replaceChildren(speakerTicks(e.speakers))
  $('evPhones').replaceChildren(...[...new Set([...D.phones,...e.phones])].map(p=>tick(p.replace('mobile_app_','').replaceAll('_',' '),e.phones.includes(p),on=>e.phones=on?[...e.phones,p]:e.phones.filter(x=>x!==p))))
- $('coming').replaceChildren(...V.events.slice(0,40).map(x=>el('li',{textContent:nice(x.date)+' ('+x.hijri+'H): '+x.names.join(', ')})))}
+ $('coming').replaceChildren(...V.days.map((d,n)=>{const x=V.events.find(e=>e.date===d.date);return el('li',{textContent:(n?'Tomorrow, ':'Today, ')+nice(d.date)+(d.hijri?' ('+d.hijri+'H)':'')+': '+(x?x.names.join(', '):'no event')})}))
+ $('evTest').replaceChildren(test('events'))}
 const setPlace=async p=>{S.location=p;$('placeResults').replaceChildren();await save('Location is now '+p.name)}
 async function save(text){V=await api('settings','PUT',S);S=V.settings;changed=false;$('dirty').textContent='';draw();london();say(V.feed.error||text||'Saved')}
 let masjids=[];function london(){const s=$('place'),o=masjids.map((p,i)=>el('option',{value:i,textContent:p.name}));let n=masjids.findIndex(p=>p.id===S.location.id);if(n<0){o.unshift(el('option',{value:-1,textContent:S.location.name}))}s.replaceChildren(...o);s.value=n}
