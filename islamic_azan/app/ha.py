@@ -104,19 +104,15 @@ class Player:
             await self.ha.call("notify", "send_message", entity_id=target, message=item["message"])
             return "announcement sent"
         if audio.get("youtube"):
-            if not audio.get("alexa_phrase"):
-                return "Alexa cannot play a YouTube link. Add an Alexa phrase to it"
+            return "Alexa cannot play a YouTube link. Use a Google screen or TV"
         self.echoes[s["id"]] = s["player"]
-        # Echo speakers cannot be handed a file on the home network. Two routes are possible.
-        if audio.get("alexa_phrase"):
-            await self.ha.call("alexa_devices", "send_text_command", device_id=s["id"][6:], text_command=audio["alexa_phrase"])
-            return "asked Alexa: " + audio["alexa_phrase"]
+        # Echo speakers cannot be handed a file on the home network. A short public https clip may work.
         url = audio.get("source_url", "")
         if url.startswith("https://") and audio["seconds"] <= 240 and s["speak"]:
             safe = url.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
             await self.ha.call("notify", "send_message", entity_id=s["speak"], message='<speak><audio src="%s"/></speak>' % safe)
             return "sent as an Alexa clip (Alexa may refuse it)"
-        return "Alexa cannot play this file. Add an Alexa phrase to it"
+        return "Alexa cannot play this recording. Use a Google or Wi-Fi speaker"
 
     async def _player(self, s, item, audio, tts):
         e = s["id"]

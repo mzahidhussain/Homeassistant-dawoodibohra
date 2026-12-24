@@ -1,5 +1,9 @@
 # Changes
 
+## 0.3.2
+- Add an MP3, web link or YouTube link right beside each surah and azan.
+- Removed the Alexa phrase box.
+
 ## 0.3.1
 - A Stop button beside every Test button. Stop also works while a sound is still starting, and on Echo speakers.
 

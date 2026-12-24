@@ -28,7 +28,7 @@ It needs Home Assistant OS (or a Supervised install), because other installs do 
 - Nothing plays automatically until you turn it on.
 
 ## Recordings
-Upload a file, or paste a link and the app saves its own copy. These links work: any `http://` or `https://` file (including one on your home network), Amazon S3 (`s3://bucket/azan.mp3`, a public file link, or a signed link), and Google Drive, Dropbox and GitHub sharing links. Private files are refused because the app never asks for account keys. MP3, M4A, AAC, OGG, FLAC and WAV, up to 100 MB.
+Upload a file, or paste a link and the app saves its own copy. You can do this on the Recordings page or right beside each azan and surah. These links work: any `http://` or `https://` file (including one on your home network), Amazon S3 (`s3://bucket/azan.mp3`, a public file link, or a signed link), and Google Drive, Dropbox and GitHub sharing links. Private files are refused because the app never asks for account keys. MP3, M4A, AAC, OGG, FLAC and WAV, up to 100 MB.
 
 YouTube links can be added to the same list. YouTube plays them itself, so they only work on Google screens and TVs (not speaker-only devices, speaker groups, Sonos or Echo), need the internet, and may show adverts.
 
@@ -37,7 +37,7 @@ Open **Speakers** on the Azan page and choose **Google** or **Alexa**. Only that
 
 The same page has step-by-step setup help for Google, Alexa (including the one-time password) and Wi-Fi speakers, for phone and computer.
 
-**Alexa limit:** Home Assistant can make an Echo speak, but cannot send it a recording from your home. For azan on an Echo, give the recording an *Alexa phrase*, which is what you would say to that Echo to play azan from a skill or music service. Recordings added from an https link and under 4 minutes are tried as a clip, but Amazon may refuse them.
+**Alexa limit:** Home Assistant can make an Echo speak, but cannot send it a recording from your home. Use Google or Wi-Fi speakers for azan and surahs. Recordings added from an https link and under 4 minutes are tried as a clip, but Amazon may refuse them.
 
 ## Privacy
 Settings and recordings stay in Home Assistant. mumineen.org is sent only the coordinates of the city or masjid you choose, not your home address. Recordings (not settings) can be opened by devices on your home network, because speakers need to fetch them.

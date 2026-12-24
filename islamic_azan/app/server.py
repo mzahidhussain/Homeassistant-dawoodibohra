@@ -224,7 +224,7 @@ class App:
             raise ValueError("That is not a playable audio file")
         i = core.new_id()
         os.replace(tmp, DATA + "/audio/" + i + ext)
-        self.library[i] = {"id": i, "name": name[:100] or "Recording", "file": i + ext, "seconds": round(seconds, 1), "source_url": source_url, "alexa_phrase": ""}
+        self.library[i] = {"id": i, "name": name[:100] or "Recording", "file": i + ext, "seconds": round(seconds, 1), "source_url": source_url}
         core.save(DATA + "/library.json", self.library)
 
     async def _write(self, chunks, tmp):
@@ -244,7 +244,7 @@ class App:
         part = await (await r.multipart()).next()
         if part is None or not part.filename:
             return bad("No file received")
-        name, ext = os.path.splitext(os.path.basename(part.filename))
+        name, ext = os.path.splitext(os.path.basename(unquote(part.filename)))
         ext = ext.lower()
         if ext not in TYPES:
             return bad("Please choose an MP3, M4A, AAC, OGG, FLAC or WAV file")
@@ -300,22 +300,19 @@ class App:
                 return bad("YouTube says that video is private or does not exist")
             title = (await r.json(content_type=None)).get("title", "")
         i = core.new_id()
-        self.library[i] = {"id": i, "name": (name or title or "YouTube video")[:100], "file": "", "seconds": 0, "source_url": link, "alexa_phrase": "", "youtube": video}
+        self.library[i] = {"id": i, "name": (name or title or "YouTube video")[:100], "file": "", "seconds": 0, "source_url": link, "youtube": video}
         core.save(DATA + "/library.json", self.library)
         return web.json_response(self.view())
 
-    async def h_audio_edit(self, r):
+    async def h_audio_delete(self, r):
         a = self.library.get(r.match_info["id"])
         if not a:
             return bad("Recording not found", 404)
-        if r.method == "DELETE":
-            if any(x["audio"] == a["id"] for x in self.settings["prayers"] + self.settings["surahs"]):
-                return bad("This recording is in use. Choose another one first")
-            del self.library[a["id"]]
-            if a["file"]:
-                os.unlink(DATA + "/audio/" + a["file"])
-        else:
-            a["alexa_phrase"] = str((await r.json()).get("alexa_phrase", "")).strip()[:200]
+        if any(x["audio"] == a["id"] for x in self.settings["prayers"] + self.settings["surahs"]):
+            return bad("This recording is in use. Choose another one first")
+        del self.library[a["id"]]
+        if a["file"]:
+            os.unlink(DATA + "/audio/" + a["file"])
         core.save(DATA + "/library.json", self.library)
         return web.json_response(self.view())
 
@@ -364,8 +361,8 @@ async def main():
         return web.FileResponse(HERE + "/static/index.html", headers={"Cache-Control": "no-store"})
     ui.add_routes([web.get("/", page), web.get("/api/state", a.h_state), web.put("/api/settings", a.h_save), web.post("/api/refresh", a.h_refresh),
                    web.get("/api/devices", a.h_devices), web.get("/api/scan", a.h_scan), web.get("/api/places", a.h_places),
-                   web.post("/api/audio/upload", a.h_upload), web.post("/api/audio/url", a.h_url), web.put("/api/audio/{id}", a.h_audio_edit),
-                   web.delete("/api/audio/{id}", a.h_audio_edit), web.get("/audio/{file}", a.h_audio), web.post("/api/test/{id}", a.h_test), web.post("/api/stop", a.h_stop)])
+                   web.post("/api/audio/upload", a.h_upload), web.post("/api/audio/url", a.h_url), 
+                   web.delete("/api/audio/{id}", a.h_audio_delete), web.get("/audio/{file}", a.h_audio), web.post("/api/test/{id}", a.h_test), web.post("/api/stop", a.h_stop)])
     media = web.Application()          # the only part the rest of the network can reach: recordings, read only
     media.add_routes([web.get("/audio/{file}", a.h_audio)])
     for app, host, port in ((ui, "0.0.0.0" if ADDON else "127.0.0.1", UI_PORT), (media, "0.0.0.0", AUDIO_PORT)):

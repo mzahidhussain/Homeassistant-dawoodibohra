@@ -103,21 +103,20 @@ class Running(unittest.IsolatedAsyncioTestCase):
     async def test_play_then_stop_restores(self):
         f = Fake(); p = ha.Player(f, lambda a: "http://x/audio/" + a["file"], {})
         item = {"kind": "audio", "speakers": ["media_player.g", "media_player.s", "alexa:d1"], "volume": 50, "message": ""}
-        r = await p.play(item, {"file": "a.mp3", "seconds": 200, "alexa_phrase": ""}, "")
+        r = await p.play(item, {"file": "a.mp3", "seconds": 200}, "")
         self.assertEqual(r[:2], ["G: playing", "S: playing"]); self.assertIn("cannot play", r[2]); self.assertTrue(p.busy())
-        await p.play(item, {"file": "a.mp3", "seconds": 200, "alexa_phrase": "play azan"}, "")     # a second sound must not lose the first volume
+        await p.play(item, {"file": "a.mp3", "seconds": 200}, "")     # a second sound must not lose the first volume
         await p.stop()
         self.assertFalse(p.busy()); self.assertFalse(p.tasks)
         self.assertEqual([k["volume_level"] for s, k in f.calls if s == "volume_set"][-1], 0.2)
         self.assertEqual(sum(s == "snapshot" for s, _ in f.calls), 1); self.assertEqual(sum(s == "restore" for s, _ in f.calls), 1)
-        self.assertIn(("send_text_command", {"device_id": "d1", "text_command": "play azan"}), f.calls)
 
     async def test_youtube_only_on_screens(self):
         f = Fake(); p = ha.Player(f, lambda a: "http://x/audio/" + a["file"], {}); base = f.speakers
         async def speakers(): return await base() + [{"id": "media_player.hub", "group": "Google", "name": "Hub", "state": "off", "video": True}]
         f.speakers = speakers
         r = await p.play({"kind": "surah", "speakers": ["media_player.hub", "media_player.g", "alexa:d1"], "volume": 30, "message": ""},
-                         {"youtube": "jNQXAC9IVRw", "seconds": 0, "alexa_phrase": ""}, "")
+                         {"youtube": "jNQXAC9IVRw", "seconds": 0}, "")
         self.assertEqual(r[0], "Hub: playing"); self.assertIn("only play on Google screens", r[1]); self.assertIn("cannot play", r[2])
         self.assertEqual(sum(s == "play_media" for s, _ in f.calls), 1); self.assertTrue(p.busy())
         await p.stop(); self.assertFalse(p.busy())
@@ -127,7 +126,7 @@ class Running(unittest.IsolatedAsyncioTestCase):
         async def call(d, s, **k):
             await real(d, s, **k); f.st["state"] = "off"     # a slow speaker: not playing yet
         f.call = call
-        job = asyncio.create_task(p.play({"kind": "audio", "speakers": ["media_player.g"], "volume": 50, "message": ""}, {"file": "a.mp3", "seconds": 200, "alexa_phrase": ""}, ""))
+        job = asyncio.create_task(p.play({"kind": "audio", "speakers": ["media_player.g"], "volume": 50, "message": ""}, {"file": "a.mp3", "seconds": 200}, ""))
         await asyncio.sleep(0.5); await p.stop()
         self.assertEqual(await job, ["G: stopped"]); self.assertFalse(p.busy()); self.assertFalse(p.saved)
         self.assertEqual(sum(s == "play_media" for s, _ in f.calls), 1)
