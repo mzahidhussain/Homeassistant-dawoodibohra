@@ -1,0 +1,215 @@
+"""Home Assistant client and speaker playback."""
+import asyncio, json, logging, time
+log = logging.getLogger("azan")
+GROUPS = {"cast": "Google", "alexa_devices": "Alexa", "sonos": "Sonos"}
+SPEAKERS = """{% set ns = namespace(o=[]) %}{% for p in ['cast','alexa_devices','sonos'] %}
+{% for e in integration_entities(p) if e.split('.')[0] in ['media_player','notify'] %}{% set d = device_id(e) %}
+{% set ns.o = ns.o + [[p, e, d, (device_attr(d,'name_by_user') or device_attr(d,'name')) if d else e, device_attr(d,'model') if d else '', states(e), state_attr(e,'device_class') or '']] %}
+{% endfor %}{% endfor %}{{ ns.o | to_json }}"""
+
+
+class HA:
+    def __init__(self, http, url, token):
+        self.http, self.url, self.head = http, url.rstrip("/"), {"Authorization": "Bearer " + token}
+
+    async def req(self, method, path, body=None):
+        async with self.http.request(method, self.url + path, json=body, headers=self.head) as r:
+            text = await r.text()
+            if r.status >= 400:
+                raise RuntimeError("Home Assistant said %d: %s" % (r.status, text[:200]))
+            return text
+
+    async def call(self, domain, service, **data):
+        await self.req("POST", "/services/%s/%s" % (domain, service), data)
+
+    async def state(self, entity):
+        return json.loads(await self.req("GET", "/states/" + entity))
+
+    async def states(self):
+        return json.loads(await self.req("GET", "/states"))
+
+    async def speakers(self):
+        rows = json.loads(await self.req("POST", "/template", {"template": SPEAKERS}))
+        out, echo = [], {}
+        for platform, entity, device, name, model, state, kind in rows:
+            if platform == "alexa_devices":
+                x = echo.setdefault(device, {"id": "alexa:%s" % device, "group": "Alexa", "name": name, "model": model or "",
+                                            "state": state, "player": "", "announce": "", "speak": ""})
+                if entity.startswith("media_player."):
+                    x["player"] = entity
+                elif entity.endswith("_announce"):
+                    x["announce"] = entity
+                elif entity.endswith("_speak"):
+                    x["speak"] = entity
+            elif entity.startswith("media_player."):
+                out.append({"id": entity, "group": GROUPS[platform], "name": name, "model": model or "", "state": state,
+                            "video": platform == "cast" and kind != "speaker" and model != "Google Cast Group"})
+        return sorted(out + list(echo.values()), key=lambda x: (x["group"], x["name"]))
+
+    async def phones(self):
+        for d in json.loads(await self.req("GET", "/services")):
+            if d["domain"] == "notify":
+                return sorted(x for x in d["services"] if x.startswith("mobile_app_"))
+        return []
+
+
+class Player:
+    """Plays one thing at a time per speaker and puts volume (and Sonos music) back afterwards."""
+    def __init__(self, ha, audio_url, volumes):
+        self.ha, self.audio_url = ha, audio_url
+        self.known = volumes      # last volume seen for each speaker while we were not using it
+        self.saved, self.tasks, self.until, self.kind = {}, {}, {}, {}
+
+    def busy(self):
+        now = time.monotonic()
+        return any(t > now for t in self.until.values())
+
+    async def learn_volumes(self):
+        for s in await self.ha.states():
+            v = s["attributes"].get("volume_level")
+            if s["entity_id"].startswith("media_player.") and v is not None and s["entity_id"] not in self.until:
+                self.known[s["entity_id"]] = v
+
+    async def play(self, item, audio, tts):
+        """Returns one plain-English result per speaker."""
+        found = {s["id"]: s for s in await self.ha.speakers()}
+        if not item["speakers"]:
+            return ["No speaker chosen"]
+
+        async def one(sid):
+            s = found.get(sid)
+            if not s:
+                return "%s: not found in Home Assistant" % sid
+            try:
+                return "%s: %s" % (s["name"], await (self._alexa if s["group"] == "Alexa" else self._player)(s, item, audio, tts))
+            except Exception as e:
+                log.exception("Playing on %s failed", sid)
+                return "%s: failed (%s)" % (s["name"], e)
+        return await asyncio.gather(*(one(x) for x in dict.fromkeys(item["speakers"])))
+
+    async def _alexa(self, s, item, audio, tts):
+        if s["player"]:
+            await self.ha.call("media_player", "volume_set", entity_id=s["player"], volume_level=item["volume"] / 100)
+        if not audio:
+            target = s["announce"] or s["speak"]
+            if not target:
+                return "this Echo has no announcement option"
+            await self.ha.call("notify", "send_message", entity_id=target, message=item["message"])
+            return "announcement sent"
+        if audio.get("youtube"):
+            if not audio.get("alexa_phrase"):
+                return "Alexa cannot play a YouTube link. Add an Alexa phrase to it"
+        # Echo speakers cannot be handed a file on the home network. Two routes are possible.
+        if audio.get("alexa_phrase"):
+            await self.ha.call("alexa_devices", "send_text_command", device_id=s["id"][6:], text_command=audio["alexa_phrase"])
+            return "asked Alexa: " + audio["alexa_phrase"]
+        url = audio.get("source_url", "")
+        if url.startswith("https://") and audio["seconds"] <= 240 and s["speak"]:
+            safe = url.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
+            await self.ha.call("notify", "send_message", entity_id=s["speak"], message='<speak><audio src="%s"/></speak>' % safe)
+            return "sent as an Alexa clip (Alexa may refuse it)"
+        return "Alexa cannot play this file. Add an Alexa phrase to it"
+
+    async def _player(self, s, item, audio, tts):
+        e = s["id"]
+        if s["state"] == "unavailable":
+            return "speaker is offline"
+        video = audio.get("youtube") if audio else None
+        if video and not s.get("video"):
+            return "YouTube links only play on Google screens and TVs. Use an MP3 for this speaker"
+        old = self.tasks.pop(e, None)
+        if old:
+            old.cancel()
+        seconds = 10800 if video else audio["seconds"] if audio else 20
+        self.until[e], self.kind[e] = time.monotonic() + seconds + 15, item["kind"]
+        try:
+            if e not in self.saved:
+                v = (await self.ha.state(e))["attributes"].get("volume_level", self.known.get(e))
+                self.saved[e] = {"volume": v, "sonos": s["group"] == "Sonos"}
+                if s["group"] == "Sonos":
+                    await self.ha.call("sonos", "snapshot", entity_id=e)
+            await self.ha.call("media_player", "volume_set", entity_id=e, volume_level=item["volume"] / 100)
+            ok = False
+            for _ in range(2):
+                if video:
+                    await self.ha.call("media_player", "play_media", entity_id=e, media_content_type="cast",
+                                       media_content_id=json.dumps({"app_name": "youtube", "media_id": video}))
+                elif audio:
+                    await self.ha.call("media_player", "play_media", entity_id=e, media_content_type="music",
+                                       media_content_id=self.audio_url(audio))
+                else:
+                    if not tts:
+                        raise RuntimeError("no voice chosen for announcements")
+                    await self.ha.call("tts", "speak", entity_id=tts, media_player_entity_id=e, message=item["message"])
+                for _ in range(20 if video else 10):
+                    await asyncio.sleep(1)
+                    if (await self.ha.state(e))["state"] in ("playing", "buffering"):
+                        ok = True
+                        break
+                if ok or not audio:   # a short announcement can finish before we see it, so never repeat it
+                    break
+        except BaseException:
+            self.tasks[e] = asyncio.create_task(self._finish(e, 0))
+            raise
+        self.until[e] = time.monotonic() + (seconds + 5 if ok else 0)
+        self.tasks[e] = asyncio.create_task(self._watch(e, video) if ok and video else self._finish(e, seconds + 5 if ok else 0))
+        if ok:
+            return "playing"
+        return "speaker did not start playing" if audio else "announcement sent, but playback was not seen"
+
+    async def _watch(self, e, video):
+        """YouTube does not tell us the length, and may start another video by itself. Stop when ours ends."""
+        started, quiet, end = False, 0, time.monotonic() + 10800
+        while time.monotonic() < end and quiet < 3:
+            await asyncio.sleep(5)
+            try:
+                s = await self.ha.state(e)
+            except Exception:
+                continue
+            now = s["attributes"].get("media_content_id")
+            started = started or now == video
+            if started and now and now != video:
+                break
+            quiet = 0 if s["state"] in ("playing", "buffering", "paused") else quiet + 1
+        try:
+            await self.ha.call("media_player", "media_stop", entity_id=e)
+        except Exception:
+            log.exception("Could not stop %s", e)
+        await self._restore(e)
+
+    async def _finish(self, e, wait):
+        await asyncio.sleep(wait)
+        for _ in range(60):   # let the end of the recording play out
+            try:
+                if (await self.ha.state(e))["state"] not in ("playing", "buffering"):
+                    break
+            except Exception:
+                pass
+            if not wait:
+                break
+            await asyncio.sleep(2)
+        await self._restore(e)
+
+    async def _restore(self, e):
+        old = self.saved.pop(e, None)
+        self.until.pop(e, None); self.tasks.pop(e, None)
+        if not old:
+            return
+        try:
+            if old["volume"] is not None:
+                await self.ha.call("media_player", "volume_set", entity_id=e, volume_level=old["volume"])
+            if old["sonos"]:
+                await self.ha.call("sonos", "restore", entity_id=e)
+        except Exception:
+            log.exception("Could not put %s back", e)
+
+    async def stop(self):
+        for e in list(self.saved):
+            t = self.tasks.pop(e, None)
+            if t:
+                t.cancel()
+            try:
+                await self.ha.call("media_player", "media_stop", entity_id=e)
+            except Exception:
+                log.exception("Could not stop %s", e)
+            await self._restore(e)

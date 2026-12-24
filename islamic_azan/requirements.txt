@@ -1,0 +1,4 @@
+aiohttp>=3.10,<4
+mutagen>=1.47,<2
+zeroconf>=0.130
+tzdata

@@ -1,0 +1,16 @@
+name: Azan and Surah
+version: "0.1.0"
+slug: islamic_azan
+description: Azan at prayer times, two daily surahs, and Islamic event alerts on your speakers
+arch:
+  - amd64
+  - aarch64
+startup: application
+boot: auto
+homeassistant_api: true
+# Needed so that the speaker search can see the home network, and so that speakers can fetch the audio.
+host_network: true
+ingress: true
+ingress_port: 8791
+panel_icon: mdi:mosque
+panel_title: Azan
