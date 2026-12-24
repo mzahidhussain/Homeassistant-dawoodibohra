@@ -24,7 +24,7 @@ button{cursor:pointer}button.go{background:var(--main);color:#fff;border-color:v
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .zone{background:var(--zone)}.bad{color:var(--bad)}#msg{position:sticky;top:0;z-index:2;background:var(--gold);color:#10242b;padding:10px max(5vw,16px);white-space:pre-line}#msg:empty{display:none}
 #savebar{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px max(5vw,16px)}
-ul{padding-left:20px;margin:6px 0}audio{width:100%;height:44px}
+ul,ol{padding-left:22px;margin:6px 0 16px;max-width:70ch}li{margin:6px 0}summary{cursor:pointer;min-height:44px;padding-top:10px}#alexa{display:block}#alexa h3{margin-top:18px}a{color:light-dark(#0b5f70,#8fd3de)}#top a{color:#fff}audio{width:100%;height:44px}
 </style></head><body>
 <div id="msg" role="status"></div>
 <header class="band" id="top"><div class="row"><div><h1 id="date">Loading</h1><p class="soft" id="where"></p></div><div class="row"><button id="stop">Stop sound</button></div></div>
@@ -39,7 +39,27 @@ ul{padding-left:20px;margin:6px 0}audio{width:100%;height:44px}
 <section class="band"><div><h2>Speakers</h2><p class="soft">These play everything unless you choose different ones below.</p><div id="speakers"></div>
 <div class="grid"><div><label for="volume">Volume (0 to 100)</label><input id="volume" type="number" min="0" max="100"></div><div><label for="tts">Voice for announcements</label><select id="tts"></select></div><div><button id="scan">Search the network</button></div></div>
 <div id="scanOut"></div>
-<p class="soft">Alexa: <a href="/config/integrations/dashboard/add?domain=alexa_devices" target="_top">connect your Amazon account in Home Assistant</a>, then Echo speakers appear here. Echo speakers can speak announcements, but they cannot play your own recordings directly. See the Alexa phrase under Recordings.</p></div></section>
+<details id="alexa" class="item"><summary><b>Connect Alexa (Echo speakers)</b> <span id="alexaState" class="soft"></span></summary>
+<p>You do this once. It takes about 5 minutes on a phone or a computer. You need the Amazon account your Echo speakers use, and a free authenticator app such as Google Authenticator or Microsoft Authenticator. Codes sent by text message do not work.</p>
+<h3>1. Add an authenticator app to Amazon</h3>
+<ol><li>Open <a href="https://www.amazon.co.uk/a/settings/approval" target="_blank" rel="noopener">Amazon two-step verification</a> and sign in. You can also get there from Your Account, Login &amp; security, 2-step verification. Outside the UK, use your own Amazon site.</li>
+<li>Under Backup methods, choose <b>Add new app</b>. If two-step verification is off, choose Get started, then Authenticator app.</li>
+<li><b>On a computer:</b> open the authenticator app on your phone, press +, and scan the square barcode on the screen.</li>
+<li><b>On a phone:</b> choose <b>Can't scan the barcode?</b> and copy the long key. In the authenticator app press +, choose to enter a setup key, name it Amazon and paste the key.</li>
+<li>Type the 6-digit code from the authenticator app into Amazon to confirm.</li>
+<li>Make the authenticator app your <b>preferred method</b> on that same Amazon page.</li></ol>
+<h3>2. Sign in from Home Assistant</h3>
+<ol><li>Open <a href="/config/integrations/dashboard/add?domain=alexa_devices" target="_top">Add Alexa Devices</a>. If the link does not open, go to Settings, Devices &amp; services, Add integration, and search for <b>Alexa Devices</b>. You need to be a Home Assistant administrator.</li>
+<li>Enter your Amazon email and password.</li>
+<li>For <b>One-time password (OTP code)</b>, enter the 6-digit code your authenticator app shows now. Do this last, because it changes every 30 seconds. Do not enter the long key.</li>
+<li>Press Submit and wait. It can take a few minutes if you have many devices.</li>
+<li>Come back to this page and press <button id="alexaCheck">Check for Echo speakers</button></li></ol>
+<h3>If it does not work</h3>
+<ul><li><b>Invalid authentication:</b> wait for a new code and try again. Check that Amazon asks for the authenticator code, not a text message, when you sign in to its website in a private window.</li>
+<li><b>It asks you to sign in again later:</b> open Settings, Devices &amp; services, Alexa Devices, and enter your password and a new code.</li></ul>
+<p class="soft">Enter your password and codes only on Amazon and in Home Assistant. This page never asks for them.</p>
+<h3>What an Echo can do</h3>
+<p>It can speak the notices. It cannot play your own recordings directly. For azan, add an Alexa phrase under Recordings, or use Google or Sonos speakers.</p></details></div></section>
 
 <section class="band zone"><div><h2>Recordings</h2><p class="soft">Upload a file, or paste a link: any http or https address (including one on your home network), Amazon S3, Google Drive, Dropbox or GitHub. The file must be public or shared by link. A copy is saved here, so it still plays if the internet is down.</p><p class="soft">YouTube links work too, but only on Google screens and TVs, and they need the internet. Google Home speakers, Sonos and Echo need an MP3.</p><div class="grid"><div><label for="file">Add from this device</label><input id="file" type="file" accept="audio/*,.mp3,.m4a,.aac,.ogg,.flac,.wav"></div><div><label for="url">Or add from the internet</label><input id="url" placeholder="https://example.com/azan.mp3"></div><div><button id="addurl">Add link</button></div></div><div id="library"></div></div></section>
 
@@ -76,7 +96,7 @@ function head(){const d=V.days[0];$('date').textContent=nice(d.date);$('where').
  const e=V.events.find(x=>x.date===d.date);$('todayEvents').replaceChildren(el('p',{textContent:e?'Today: '+e.names.join(', '):'No Islamic event listed for today.',style:'margin-top:14px'}))
  $('feed').textContent=(V.feed.ok?'Times are saved until '+nice(V.feed.until)+'. ':'No times saved for this place yet. ')+V.feed.error;$('feed').className=V.feed.ok&&!V.feed.error?'soft':'bad'}
 function draw(){head();hist();$('enabled').checked=S.enabled;$('volume').value=S.volume
- $('speakers').replaceChildren(speakerTicks(S.speakers));const t=choose([['','Choose a voice'],...D.voices.map(v=>[v.id,v.name])],S.tts_entity,v=>S.tts_entity=v);t.id='tts';$('tts').replaceWith(t)
+ $('speakers').replaceChildren(speakerTicks(S.speakers));{const n=D.speakers.filter(s=>s.group==='Alexa').length;$('alexaState').textContent=n?n+' connected':'Not connected. Open for step-by-step help'}const t=choose([['','Choose a voice'],...D.voices.map(v=>[v.id,v.name])],S.tts_entity,v=>S.tts_entity=v);t.id='tts';$('tts').replaceWith(t)
  $('library').replaceChildren(...Object.values(V.library).map(a=>{const save=el('button',{textContent:'Save phrase'}),del=el('button',{textContent:'Delete'}),ph=el('input',{value:a.alexa_phrase,placeholder:'For example: play azan from My Media'})
   save.onclick=run(save,async()=>{V=await api('audio/'+a.id,'PUT',{alexa_phrase:ph.value});say('Saved')});del.onclick=run(del,async()=>{if(!confirm('Delete '+a.name+'?'))return;V=await api('audio/'+a.id,'DELETE');draw()})
   return el('div',{className:'item'},el('h3',{textContent:a.name+(a.youtube?' (YouTube)':', '+Math.floor(a.seconds/60)+' min '+Math.round(a.seconds%60)+' s')}),a.youtube?el('a',{href:a.source_url,target:'_blank',rel:'noopener',textContent:'Open on YouTube'}):el('audio',{controls:true,preload:'none',src:'audio/'+a.file}),el('div',{className:'grid'},field('Alexa phrase (what to ask an Echo instead)',ph),el('div',{className:'row'},save,del)))}))
@@ -96,6 +116,7 @@ act('refresh',async()=>{const v=await api('refresh','POST');V.feed=v.feed;V.days
 act('stop',async()=>{await api('stop','POST');say('Stopped')})
 act('save',()=>save())
 act('scan',async()=>{$('scanOut').textContent='Searching for 5 seconds';const [l,d]=await Promise.all([api('scan'),api('devices')]);D=d;draw();$('scanOut').replaceChildren(el('p',{textContent:l.length?'Seen on the network: '+l.map(x=>x.name+' ('+x.group+')').join(', ')+'.':'Nothing answered the search. Speakers already in Home Assistant are listed above.'}))})
+act('alexaCheck',async()=>{D=await api('devices');draw();const n=D.speakers.filter(s=>s.group==='Alexa').length;say(n?n+' Echo speakers found. Tick the ones you want under Speakers, then save.':'No Echo speakers yet. If you have just signed in, wait a minute and check again.')})
 act('addurl',async()=>{const l=await api('audio/url','POST',{url:$('url').value});V.library=l.library;$('url').value='';draw();say('Recording saved')})
 $('file').onchange=run($('file'),async()=>{const f=$('file').files[0];if(!f)return;const d=new FormData();d.append('file',f);say('Uploading');V.library=(await api('audio/upload','POST',d)).library;$('file').value='';draw();say('Recording saved')})
 $('enabled').onchange=()=>{S.enabled=$('enabled').checked;mark()};$('volume').oninput=()=>{S.volume=+$('volume').value;mark()}
