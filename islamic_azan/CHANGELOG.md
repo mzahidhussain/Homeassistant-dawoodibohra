@@ -1,5 +1,13 @@
 # Changes
 
+## 0.4.0
+- Notifications for azan times and events, on phones with the Home Assistant app and under the bell on the Home Assistant website. Choose them on the new Notifications page.
+- Each surah and azan shows whether its file or video is good and which speakers can play it. You can listen on the page first.
+- Test shows how long is left, and no longer needs you to save first.
+- Easier to use on a phone. Save and Stop are always on screen, on every page.
+- Fixed: choosing a Google speaker group together with speakers inside it could stop some of them from playing.
+- A Google or Wi-Fi speaker that refuses the first try is tried once more.
+
 ## 0.3.3
 - Islamic events: only today and tomorrow are shown and announced, with Test and Stop buttons.
 

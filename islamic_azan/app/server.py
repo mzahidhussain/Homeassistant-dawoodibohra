@@ -114,31 +114,49 @@ class App:
             self.save_state()
             self.spawn(self.run(item))
 
-    async def run(self, item, test=False):
-        audio = self.library.get(item["audio"]) if item["kind"] in ("audio", "surah") else None
-        if item["kind"] in ("audio", "surah") and not audio:
-            results = ["No recording chosen"]
-        else:
-            results = []
-            for phone in item.get("phones", []):
-                try:
-                    await self.ha.call("notify", phone, title="Islamic events", message=item["message"])
-                    results.append(phone + ": sent")
-                except Exception as e:
-                    results.append("%s: failed (%s)" % (phone, e))
-            if item["speakers"] or item["kind"] != "events":
-                try:
-                    main = [] if item["kind"] == "events" else self.settings["speakers"]
-                    system = self.settings["system"]
-                    results += await self.player.play(item, audio, self.settings["tts_entity"],
-                                                      lambda found: core.pick_speakers(item["speakers"], main, found, system))
-                except Exception as e:
-                    results.append("Failed: %s" % e)
+    async def notify(self, item, alerts, test):
+        """Phones through the Home Assistant app, and the bell in Home Assistant itself."""
+        if not alerts["prayers" if item["kind"] in ("audio", "announce") else "surahs"] and item["kind"] != "events":
+            return []
+        group = item["kind"] if item["kind"] in ("events", "surah") else "prayer"
+        title, tag = item["label"] + (" (test)" if test else ""), "azan_and_surah_" + group      # a new one replaces the last of its group
+        jobs = [(p.replace("mobile_app_", ""), self.ha.call("notify", p, title=title, message=item["notice"], data={
+            "tag": tag, "channel": "Azan and events", "importance": "high", "ttl": 0, "priority": "high",
+            "push": {"interruption-level": "time-sensitive"}})) for p in alerts["phones"]]
+        if alerts["web"]:
+            jobs.append(("Home Assistant website", self.ha.call("persistent_notification", "create", title=title, message=item["notice"], notification_id=tag)))
+
+        async def send(name, job):
+            try:
+                await asyncio.wait_for(job, 20)
+                return name + ": notification sent"
+            except Exception as e:
+                return "%s: notification failed (%s)" % (name, str(e) or "no answer")
+        return await asyncio.gather(*(send(*j) for j in jobs))
+
+    async def run(self, item, test=False, s=None):
+        s = s or self.settings
+        # sent at the same moment as the sound, so a slow phone cannot delay the azan, and a silent speaker cannot stop the alert
+        sent, played = await asyncio.gather(self.notify(item, s["alerts"], test), self.sound(item, s))
+        results = list(played) + list(sent)
         log.info("%s: %s", item["label"], results)
         self.state["history"] = ([{"at": dt.datetime.now(dt.timezone.utc).isoformat(), "test": test,
-                                   "label": item["label"], "results": list(results)}] + self.state["history"])[:40]
+                                   "label": item["label"], "results": results}] + self.state["history"])[:40]
         self.save_state()
         return results
+
+    async def sound(self, item, s):
+        audio = self.library.get(item["audio"]) if item["kind"] in ("audio", "surah") else None
+        if item["kind"] in ("audio", "surah") and not audio:
+            return ["No recording chosen"]
+        if item["speakers"] or item["kind"] != "events":
+            try:
+                main = [] if item["kind"] == "events" else s["speakers"]
+                return await self.player.play(item, audio, s["tts_entity"],
+                                              lambda found: core.pick_speakers(item["speakers"], main, found, s["system"]))
+            except Exception as e:
+                return ["Failed: %s" % e]
+        return []
 
     # ---- page
     def view(self):
@@ -326,15 +344,70 @@ class App:
     async def h_test(self, r):
         want = r.match_info["id"]
         day = dt.datetime.now(ZoneInfo(self.settings["location"]["timezone"])).date()
-        s = json.loads(json.dumps(self.settings))
+        try:      # test what is on the page now, saved or not
+            s = core.clean(await r.json()) if r.can_read_body else json.loads(json.dumps(self.settings))
+        except (ValueError, KeyError, TypeError, AttributeError) as e:
+            return bad(str(e))
         for p in s["surahs"]:
             p["days"] = list(range(7))
         for item in core.day_items(s, self.feed, day):
             if item["id"] == want:
-                return web.json_response({"results": list(await self.run(item, True))})
+                results = await self.run(item, True, s)
+                audio = self.library.get(item["audio"]) or {}
+                return web.json_response({"results": results, "playing": any(": playing" in x for x in results),
+                                          "seconds": audio.get("seconds", 0)})
         if want == "events":
             return bad("There is no Islamic event today or tomorrow, so there is nothing to announce")
         return bad("Nothing to test yet. Check that the prayer times have loaded")
+
+    async def h_notify_test(self, r):
+        alerts = core.clean(await r.json())["alerts"]
+        if not alerts["phones"] and not alerts["web"]:
+            return bad("Tick a phone or the Home Assistant website first")
+        item = {"label": "Azan and Surah", "kind": "events", "notice": "Notifications are working. Azan and event alerts will look like this."}
+        return web.json_response({"results": await self.notify(item, alerts, True)})
+
+    async def h_check(self, r):
+        """Can this recording be played, and on which of the chosen speakers?"""
+        body = await r.json()
+        s, a = core.clean(body["settings"]), self.library.get(body["audio"])
+        if not a:
+            return web.json_response({"ok": False, "message": "That recording is no longer saved. Choose another one"})
+        if a.get("youtube"):
+            try:
+                async with self.http.get("https://www.youtube.com/oembed", params={"format": "json", "url": a["source_url"]},
+                                         timeout=aiohttp.ClientTimeout(total=15)) as y:
+                    if y.status >= 500 or y.status == 429:
+                        raise aiohttp.ClientError()
+                    if y.status != 200:
+                        return web.json_response({"ok": False, "message": "YouTube says this video is private, removed or cannot be played here"})
+            except (aiohttp.ClientError, asyncio.TimeoutError):
+                return web.json_response({"ok": False, "message": "Could not reach YouTube to check this video. Try again in a minute"})
+            text = "The video is available"
+        else:
+            try:
+                length = mutagen.File(DATA + "/audio/" + a["file"]).info.length
+            except Exception:
+                return web.json_response({"ok": False, "message": "The saved file is missing or damaged. Add it again"})
+            text = "The file is good, %d min %d s" % divmod(round(length), 60)
+        found = {x["id"]: x for x in await self.ha.speakers()}
+        can, cannot = [], []
+        for i in core.pick_speakers(core._names(body.get("speakers", [])), s["speakers"], found, s["system"]):
+            x = found.get(i)
+            if not x:
+                cannot.append("%s (not found)" % i)
+            elif x["state"] == "unavailable":
+                cannot.append(x["name"] + " (offline)")
+            elif x["group"] == "Alexa":
+                cannot.append(x["name"] + " (an Echo cannot play recordings)")
+            elif a.get("youtube") and not x.get("video"):
+                cannot.append(x["name"] + " (cannot play YouTube)")
+            else:
+                can.append(x["name"])
+        text += ". Will play on: " + ", ".join(can) if can else ", but none of your chosen speakers can play it"
+        if cannot:
+            text += ". Will not play on: " + ", ".join(cannot)
+        return web.json_response({"ok": bool(can), "partly": bool(can and cannot), "message": text})
 
     async def h_stop(self, _):
         await self.player.stop()
@@ -365,7 +438,8 @@ async def main():
     ui.add_routes([web.get("/", page), web.get("/api/state", a.h_state), web.put("/api/settings", a.h_save), web.post("/api/refresh", a.h_refresh),
                    web.get("/api/devices", a.h_devices), web.get("/api/scan", a.h_scan), web.get("/api/places", a.h_places),
                    web.post("/api/audio/upload", a.h_upload), web.post("/api/audio/url", a.h_url), 
-                   web.delete("/api/audio/{id}", a.h_audio_delete), web.get("/audio/{file}", a.h_audio), web.post("/api/test/{id}", a.h_test), web.post("/api/stop", a.h_stop)])
+                   web.delete("/api/audio/{id}", a.h_audio_delete), web.get("/audio/{file}", a.h_audio), web.post("/api/test/{id}", a.h_test), web.post("/api/stop", a.h_stop),
+                   web.post("/api/check", a.h_check), web.post("/api/notify-test", a.h_notify_test)])
     media = web.Application()          # the only part the rest of the network can reach: recordings, read only
     media.add_routes([web.get("/audio/{file}", a.h_audio)])
     for app, host, port in ((ui, "0.0.0.0" if ADDON else "127.0.0.1", UI_PORT), (media, "0.0.0.0", AUDIO_PORT)):

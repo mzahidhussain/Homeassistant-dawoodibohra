@@ -20,23 +20,25 @@ label{font-size:14px;color:var(--soft);display:block}label.tick{color:var(--ink)
 input,select,button{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:8px 12px}
 input:not([type=checkbox]):not([type=radio]),select{width:100%}input[type=checkbox]{width:22px;min-height:22px;accent-color:var(--main);flex:none}
 button{cursor:pointer}button.go{background:var(--main);color:#fff;border-color:var(--main);font-weight:600}
-#top button{background:#fff;color:#10242b}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-.zone{background:var(--zone)}.bad{color:var(--bad)}#msg{position:sticky;top:0;z-index:2;background:var(--gold);color:#10242b;padding:10px max(5vw,16px);white-space:pre-line}#msg:empty{display:none}
-#savebar{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px max(5vw,16px)}
+.zone{background:var(--zone)}.bad{color:var(--bad)}#msg{background:var(--gold);color:#10242b;padding:10px max(5vw,16px);white-space:pre-line;max-height:35vh;overflow:auto;cursor:pointer;overflow-wrap:anywhere}#msg:empty{display:none}
+#savebar{position:sticky;bottom:0;z-index:2;background:var(--bg);border-top:1px solid var(--line)}#savebar .row{padding:10px max(5vw,16px) calc(10px + env(safe-area-inset-bottom))}
 ul,ol{padding-left:22px;margin:6px 0 16px;max-width:70ch}li{margin:6px 0}summary{cursor:pointer;min-height:44px;padding-top:10px}a{color:light-dark(#0b5f70,#8fd3de)}#top a{color:#fff}audio{width:100%;height:44px}
 #tabs{padding-block:10px;border-bottom:1px solid var(--line)}#tabs [aria-current]{background:var(--main);color:#fff;border-color:var(--main)}
 [hidden]{display:none!important}.hide{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 fieldset{border:0;padding:0;margin:0 0 14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
 .pick{border:2px solid var(--line);border-radius:8px;padding:14px;display:flex;gap:12px;font-size:15px;cursor:pointer}.pick:has(:checked){border-color:var(--gold);background:var(--zone)}.pick:focus-within{outline:3px solid var(--gold)}
 .pick b{display:block;font-size:20px;color:var(--ink)}.pick i{display:block;font-style:normal;color:var(--ink);margin-top:6px}input[type=radio]{width:22px;min-height:22px;accent-color:var(--main);flex:none;margin:4px 0}details.item{display:block}details h3{margin-top:18px}
+#tabs{position:sticky;top:0;z-index:2;background:var(--bg)}.good{font-weight:600}audio{max-width:100%;vertical-align:middle}
+@media(max-width:640px){#tabs{padding:8px 0}#tabs .row{flex-wrap:nowrap;overflow-x:auto;padding:0 16px 2px;scrollbar-width:none}#tabs button{flex:none}
+.band{padding-block:20px}#today{grid-template-columns:1fr 1fr;margin-top:14px}#today div{padding:9px 12px}#today b{font-size:23px}body:not([data-tab=Today]) :is(#today,#todayEvents){display:none}body:not([data-tab=Today]) #top{padding-block:12px}body:not([data-tab=Today]) h1{font-size:20px}
+#savebar button{flex:1;min-height:50px}#dirty{flex-basis:100%;order:-1;font-size:14px}#dirty:empty{display:none}label.tick{min-height:48px}.item>.row>.tick{flex-basis:100%}}
 </style></head><body>
-<div id="msg" role="status"></div>
-<header class="band" id="top"><div class="row"><div><h1 id="date">Loading</h1><p class="soft" id="where"></p></div><div class="row"><button id="stop">Stop sound</button></div></div>
+<header class="band" id="top"><div class="row"><div><h1 id="date">Loading</h1><p class="soft" id="where"></p></div></div>
 <div id="today"></div><div id="todayEvents"></div></header>
 <nav class="band" id="tabs" aria-label="Pages"><div class="row"></div></nav>
 
-<section data-tab="Today" class="band"><div><label class="tick"><input type="checkbox" id="enabled"> <b>Play azan and surahs automatically</b></label><p class="soft">While this is off, only the Test buttons make a sound.</p></div></section>
+<section data-tab="Today" class="band"><div><label class="tick"><input type="checkbox" id="enabled"> <b>Play azan and surahs automatically</b></label><p class="soft">While this is off, only the Test buttons make a sound or send a notification.</p></div></section>
 
 <section data-tab="Location" class="band zone"><div><h2>Location</h2><p class="soft">Times and Islamic dates come from <a href="https://mumineen.org/?googsrc=ai-uk" target="_blank" rel="noopener">mumineen.org</a> for the place you choose.</p>
 <div class="grid"><div><label for="place">London UK masjids</label><select id="place"></select></div><div><label for="placeq">Or search any city or masjid</label><input id="placeq" placeholder="For example Leicester"></div><div class="row"><button id="home">Nearest to my home</button><button id="refresh">Update times now</button></div></div>
@@ -93,10 +95,21 @@ fieldset{border:0;padding:0;margin:0 0 14px;display:grid;grid-template-columns:r
 <section data-tab="Prayers" class="band"><div><h2>Prayer times</h2><div id="prayers"></div></div></section>
 <section data-tab="Surahs" class="band zone"><div><h2>Daily surahs</h2><p class="soft">For each surah, choose a saved recording or add your own, set the time and days, tick its name to turn it on, then save.</p><div id="surahs"></div></div></section>
 <section data-tab="Events" class="band"><div><h2>Islamic event alerts</h2><p class="soft">Only events for today and tomorrow are shown and announced. On days with no event, nothing is said.</p><ul id="coming"></ul><label class="tick"><input type="checkbox" id="evOn"> Tell me about events</label><label class="tick"><input type="checkbox" id="evBefore"> Also announce tomorrow's events</label>
-<div class="grid"><div><label for="evTime">Time</label><input id="evTime" type="time"></div></div><h3 style="margin-top:14px">Phones</h3><div id="evPhones"></div><h3>Speak on</h3><div id="evSpeakers"></div>
+<div class="grid"><div><label for="evTime">Time</label><input id="evTime" type="time"></div></div><p class="soft">Events are also sent to the phones you tick under Notifications.</p><h3>Speak on</h3><div id="evSpeakers"></div>
 <div id="evTest"></div></div></section>
+<section data-tab="Notifications" class="band"><div><h2>Notifications</h2><p class="soft">Azan times and Islamic events can appear on your phone and in Home Assistant, at the same moment as the sound.</p>
+<h3>Phones and tablets</h3><div id="alPhones"></div>
+<h3>Home Assistant website</h3><label class="tick"><input type="checkbox" id="alWeb"> Show under Notifications (the bell) in the Home Assistant sidebar</label>
+<h3>Tell me about</h3><label class="tick"><input type="checkbox" id="alPrayers"> Azan and prayer times</label><label class="tick"><input type="checkbox" id="alSurahs"> Surahs</label><label class="tick"><input type="checkbox" id="alEvents"> Islamic events, today and tomorrow</label>
+<div class="row" style="margin-top:12px"><button id="alTest">Send a test notification</button></div>
+<details class="item"><summary><b>My phone is not listed, or nothing arrives</b></summary>
+<ol><li>Install the <b>Home Assistant</b> app from the App Store or Google Play and sign in to this Home Assistant.</li>
+<li>Allow notifications when the app asks. If you said no before, turn them on for Home Assistant in the phone's own settings.</li>
+<li>Restart Home Assistant once if the phone still is not listed here.</li>
+<li>If alerts are silent, check Do Not Disturb or Focus. On Android, also check the sound of the "Azan and events" notification channel.</li></ol>
+<p class="soft">The phone app must be installed, but it does not need to be open. The website shows alerts in the bell list and does not make a sound.</p></details></div></section>
 <section data-tab="Today" class="band zone"><div><h2>What has played</h2><ul id="history"></ul></div></section>
-<div id="savebar" class="row"><button class="go" id="save">Save settings</button><span class="soft" id="dirty"></span></div>
+<div id="savebar"><div id="msg" role="status" title="Tap to close"></div><div class="row"><button class="go" id="save">Save settings</button><button id="stop">Stop sound</button><span class="soft" id="dirty"></span></div></div>
 <script>{
 const $=i=>document.getElementById(i),el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e}
 let S,V,D={speakers:[],phones:[],voices:[]},changed=false
@@ -114,7 +127,7 @@ const other=()=>S.system==='Google'?'Alexa':'Google'
 function speakerTicks(list){const box=el('div'),all=[...D.speakers.filter(s=>s.group!==other()),...list.filter(x=>!D.speakers.some(s=>s.id===x)&&!(x.startsWith('alexa:')&&S.system==='Google')).map(x=>({id:x,name:x,group:'Not found now',state:'unavailable'}))]
  for(const g of [...new Set(all.map(s=>s.group))]){box.append(el('div',{},el('b',{textContent:g+' '}),...all.filter(s=>s.group===g).map(s=>tick(s.name+(s.model&&s.model!==s.name?' ('+s.model+')':'')+(s.state==='unavailable'?', offline':''),list.includes(s.id),on=>{const i=list.indexOf(s.id);on?i<0&&list.push(s.id):i>=0&&list.splice(i,1)}))))}
  if(!all.length)box.append('No '+S.system+' or Wi-Fi speakers found in Home Assistant yet. See the help on the Speakers page.');return box}
-const audioPick=o=>field('What to play',choose([['','Choose a recording'],...Object.values(V.library).map(a=>[a.id,a.name+(a.youtube?' (YouTube)':'')])],o.audio,v=>o.audio=v))
+const audioPick=o=>field('What to play',choose([['','Choose a recording'],...Object.values(V.library).map(a=>[a.id,a.name+(a.youtube?' (YouTube)':'')])],o.audio,v=>{o.audio=v;draw()}))
 let addN=0
 function adder(o,open){const n=++addN,f=el('input',{type:'file',id:'af'+n,accept:'audio/*,.mp3,.m4a,.aac,.ogg,.flac,.wav'}),u=el('input',{id:'au'+n,placeholder:'Paste a YouTube, web, S3, Google Drive or Dropbox link'}),b=el('button',{textContent:'Use this link'})
  const took=(v,old)=>{V.library=v.library;o.audio=Object.keys(v.library).find(k=>!old.has(k))||o.audio;mark();draw();say('Added and chosen: '+V.library[o.audio].name+'. Press Save settings to keep it.')}
@@ -122,8 +135,18 @@ function adder(o,open){const n=++addN,f=el('input',{type:'file',id:'af'+n,accept
  b.onclick=run(b,async()=>{if(!u.value.trim())throw Error('Paste a link first');const old=new Set(Object.keys(V.library));say('Getting the recording');took(await api('audio/url','POST',{url:u.value}),old)})
  return el('details',{open},el('summary',{textContent:'Add your own: MP3 file, web link or YouTube'}),el('div',{className:'grid'},el('div',{},el('label',{htmlFor:f.id,textContent:'MP3 from this phone or computer'}),f),el('div',{},el('label',{htmlFor:u.id,textContent:'Or a link'}),u),el('div',{},b)),el('p',{className:'soft',textContent:'YouTube links only play on Google screens and TVs.'}))}
 const own=o=>el('details',{},el('summary',{textContent:o.speakers.length||o.volume!==null?'Uses its own speakers or volume':'Different speakers or volume'}),speakerTicks(o.speakers),field('Volume (empty uses the main one)',inp({type:'number',min:0,max:100,value:o.volume??''},v=>o.volume=v===''?null:+v)))
-function test(id){const b=el('button',{textContent:'Test now'});b.onclick=run(b,async()=>{if(changed)throw Error('Save your settings first, then test.');say('Testing');say((await api('test/'+id,'POST')).results.join('\n'));V.history=(await api('state')).history;hist()});
- const s=el('button',{textContent:'Stop'});s.onclick=run(s,async()=>{await api('stop','POST');say('Stopped')});return el('div',{className:'row'},b,s)}
+let now=null      // the test that is playing: {id, ends}
+const checks={}
+const plays=()=>{for(const x of document.querySelectorAll('[data-play]')){const on=now&&now.id===x.dataset.play,left=on&&now.ends?Math.round((now.ends-Date.now())/1000):0;if(on&&now.ends&&left<=0){now=null;x.textContent='Finished'}else if(on)x.textContent=now.ends?'Playing, '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+' left. Press Stop to end it.':'Playing until the video ends or you press Stop.';else if(x.textContent.startsWith('Playing'))x.textContent=''}}
+setInterval(plays,1000)
+function checkBox(o){const box=el('p',{className:'soft'}),a=V.library[o.audio];box.setAttribute('role','status');if(!a){box.textContent=o.audio?'That recording is no longer saved. Choose another one.':'Nothing chosen yet.';return box}
+ const key=JSON.stringify([o.audio,o.speakers,S.speakers,S.system]),line=el('span'),b=el('button',{textContent:'Check again'})
+ const put=c=>{line.className=c.ok?'good':'bad';line.textContent=(c.ok?(c.partly?'Partly ready. ':'Ready. '):'Problem. ')+c.message+'. '}
+ const go=async()=>{line.className='';line.textContent='Checking. ';try{put(checks[key]=await api('check','POST',{audio:o.audio,speakers:o.speakers,settings:S}))}catch(e){line.className='bad';line.textContent='Could not check: '+e.message+' '}}
+ b.onclick=run(b,go);checks[key]?put(checks[key]):go();box.append(line,b)
+ return el('div',{},box,a.youtube?el('a',{href:a.source_url,target:'_blank',rel:'noopener',textContent:'Watch it on YouTube first'}):el('div',{},el('span',{className:'soft',textContent:'Listen here first, without using the speakers: '}),el('audio',{controls:true,preload:'none',src:'audio/'+a.file})))}
+function test(id){const b=el('button',{textContent:'Test now'});b.onclick=run(b,async()=>{say('Testing');const r=await api('test/'+id,'POST',S);now=r.playing&&id!=='events'?{id,ends:r.seconds?Date.now()+r.seconds*1000:0}:null;plays();say(r.results.join('\n'));V.history=(await api('state')).history;hist()});
+ const s=el('button',{textContent:'Stop'});s.onclick=run(s,async()=>{await api('stop','POST');now=null;plays();say('Stopped')});const p=el('span',{className:'soft'});p.dataset.play=id;return el('div',{className:'row'},b,s,p)}
 function hist(){$('history').replaceChildren(...V.history.map(h=>el('li',{textContent:new Date(h.at).toLocaleString('en-GB',{timeZone:S.location.timezone,dateStyle:'medium',timeStyle:'short'})+(h.test?' (test) ':' ')+h.label+': '+h.results.join('; ')})));if(!V.history.length)$('history').append(el('li',{textContent:'Nothing yet'}))}
 const nice=d=>new Date(d+'T12:00:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})
 function head(){const d=V.days[0];$('date').textContent=nice(d.date);$('where').textContent=(d.hijri?d.hijri+'H, ':'')+S.location.name
@@ -136,10 +159,11 @@ function draw(){head();hist();$('enabled').checked=S.enabled;$('volume').value=S
  $('library').replaceChildren(...Object.values(V.library).map(a=>{const del=el('button',{textContent:'Delete'})
   del.onclick=run(del,async()=>{if(!confirm('Delete '+a.name+'?'))return;V=await api('audio/'+a.id,'DELETE');draw()})
   return el('div',{className:'item'},el('h3',{textContent:a.name+(a.youtube?' (YouTube)':', '+Math.floor(a.seconds/60)+' min '+Math.round(a.seconds%60)+' s')}),a.youtube?el('a',{href:a.source_url,target:'_blank',rel:'noopener',textContent:'Open on YouTube'}):el('audio',{controls:true,preload:'none',src:'audio/'+a.file}),el('div',{},del))}))
- $('prayers').replaceChildren(...S.prayers.map(p=>{const l=V.labels[p.id],i=V.days[0].items.find(x=>x.id===p.id);return el('div',{className:'item'},el('div',{className:'row'},tick(l.label+(i?', '+i.time+' today':''),p.enabled,v=>p.enabled=v),test(p.id)),el('div',{className:'grid'},field('Minutes (-10 is 10 minutes before)',inp({type:'number',min:-120,max:120,value:p.offset},v=>p.offset=+v)),l.kind==='audio'?audioPick(p):field('What to say',inp({value:p.message},v=>p.message=v))),...(l.kind==='audio'?[adder(p,false)]:[]),own(p))}))
- $('surahs').replaceChildren(...S.surahs.map(p=>el('div',{className:'item'},el('div',{className:'row'},tick(p.name,p.enabled,v=>p.enabled=v),test(p.id)),el('div',{className:'grid'},field('Name',inp({value:p.name},v=>p.name=v)),field('Time',inp({type:'time',value:p.time},v=>p.time=v)),audioPick(p)),adder(p,true),el('div',{},...['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((d,n)=>tick(d,p.days.includes(n),on=>p.days=on?[...p.days,n]:p.days.filter(x=>x!==n)))),own(p))))
+ $('prayers').replaceChildren(...S.prayers.map(p=>{const l=V.labels[p.id],i=V.days[0].items.find(x=>x.id===p.id);return el('div',{className:'item'},el('div',{className:'row'},tick(l.label+(i?', '+i.time+' today':''),p.enabled,v=>p.enabled=v),test(p.id)),el('div',{className:'grid'},field('Minutes (-10 is 10 minutes before)',inp({type:'number',min:-120,max:120,value:p.offset},v=>p.offset=+v)),l.kind==='audio'?audioPick(p):field('What to say',inp({value:p.message},v=>p.message=v))),...(l.kind==='audio'?[checkBox(p),adder(p,false)]:[]),own(p))}))
+ $('surahs').replaceChildren(...S.surahs.map(p=>el('div',{className:'item'},el('div',{className:'row'},tick(p.name,p.enabled,v=>p.enabled=v),test(p.id)),el('div',{className:'grid'},field('Name',inp({value:p.name},v=>p.name=v)),field('Time',inp({type:'time',value:p.time},v=>p.time=v)),audioPick(p)),checkBox(p),adder(p,true),el('div',{},...['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((d,n)=>tick(d,p.days.includes(n),on=>p.days=on?[...p.days,n]:p.days.filter(x=>x!==n)))),own(p))))
  const e=S.events;$('evOn').checked=e.enabled;$('evBefore').checked=e.day_before;$('evTime').value=e.time;$('evSpeakers').replaceChildren(speakerTicks(e.speakers))
- $('evPhones').replaceChildren(...[...new Set([...D.phones,...e.phones])].map(p=>tick(p.replace('mobile_app_','').replaceAll('_',' '),e.phones.includes(p),on=>e.phones=on?[...e.phones,p]:e.phones.filter(x=>x!==p))))
+ const al=S.alerts,ph=[...new Set([...D.phones,...al.phones])];$('alPhones').replaceChildren(...ph.map(p=>tick(p.replace('mobile_app_','').replaceAll('_',' ')+(D.phones.includes(p)?'':', not found now'),al.phones.includes(p),on=>al.phones=on?[...al.phones,p]:al.phones.filter(x=>x!==p))));if(!ph.length)$('alPhones').append('No phone found yet. See the help below.')
+ $('alWeb').checked=al.web;$('alPrayers').checked=al.prayers;$('alSurahs').checked=al.surahs;$('alEvents').checked=e.enabled
  $('coming').replaceChildren(...V.days.map((d,n)=>{const x=V.events.find(e=>e.date===d.date);return el('li',{textContent:(n?'Tomorrow, ':'Today, ')+nice(d.date)+(d.hijri?' ('+d.hijri+'H)':'')+': '+(x?x.names.join(', '):'no event')})}))
  $('evTest').replaceChildren(test('events'))}
 const setPlace=async p=>{S.location=p;$('placeResults').replaceChildren();await save('Location is now '+p.name)}
@@ -150,18 +174,23 @@ const results=l=>$('placeResults').replaceChildren(...l.map(p=>{const b=el('butt
 let wait;$('placeq').oninput=()=>{clearTimeout(wait);wait=setTimeout(async()=>{const q=$('placeq').value.trim();if(q.length<2)return $('placeResults').replaceChildren();try{const l=await api('places?q='+encodeURIComponent(q));if(q===$('placeq').value.trim())results(l)}catch(e){say(e.message)}},350)}
 act('home',async()=>results(await api('places?home=1')))
 act('refresh',async()=>{const v=await api('refresh','POST');V.feed=v.feed;V.days=v.days;V.events=v.events;head();say(v.feed.error||'Times updated')})
-act('stop',async()=>{await api('stop','POST');say('Stopped')})
-act('save',()=>save())
+act('stop',async()=>{await api('stop','POST');now=null;plays();say('Stopped')})
+act('save',()=>save());$('msg').onclick=()=>say('')
 act('scan',async()=>{$('scanOut').textContent='Searching for 5 seconds';const [l,d]=await Promise.all([api('scan'),api('devices')]);D=d;draw();const f=l.filter(x=>x.group!==other());$('scanOut').replaceChildren(el('p',{textContent:f.length?'Seen on the network: '+f.map(x=>x.name+' ('+x.group+')').join(', ')+'.':'Nothing answered the search. Speakers already in Home Assistant are listed above.'}))})
 for(const b of document.querySelectorAll('.check'))b.onclick=run(b,async()=>{D=await api('devices');draw();const n=D.speakers.filter(s=>s.group===S.system).length,w=D.speakers.filter(s=>s.group==='Wi-Fi').length;say('Found '+n+' '+S.system+' and '+w+' Wi-Fi speakers. Tick the ones you want under Speakers to play on, then save.')})
 for(const i of document.getElementsByName('sys'))i.onchange=()=>{S.system=i.value;mark();draw()}
 const secs=[...document.querySelectorAll('section')],tabs=[...new Set(secs.map(x=>x.dataset.tab))]
-function show(t){for(const x of secs)x.hidden=x.dataset.tab!==t;for(const b of $('tabs').querySelectorAll('button'))b.textContent===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')}
+function show(t){document.body.dataset.tab=t;for(const x of secs)x.hidden=x.dataset.tab!==t;for(const b of $('tabs').querySelectorAll('button'))b.textContent===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')
+ const c=$('tabs').querySelector('[aria-current]');if(c){const w=c.parentElement;w.scrollLeft=c.offsetLeft-w.offsetLeft-(w.clientWidth-c.clientWidth)/2}
+ if($('tabs').getBoundingClientRect().top<=0)scrollTo(0,$('tabs').offsetTop&&$('top').offsetHeight)}
 $('tabs').firstChild.append(...tabs.map(t=>{const b=el('button',{textContent:t});b.onclick=()=>show(t);return b}));show('Today')
 act('addurl',async()=>{const l=await api('audio/url','POST',{url:$('url').value});V.library=l.library;$('url').value='';draw();say('Recording saved')})
 $('file').onchange=run($('file'),async()=>{const f=$('file').files[0];if(!f)return;const d=new FormData();d.append('file',f);say('Uploading');V.library=(await api('audio/upload','POST',d)).library;$('file').value='';draw();say('Recording saved')})
 $('enabled').onchange=()=>{S.enabled=$('enabled').checked;mark()};$('volume').oninput=()=>{S.volume=+$('volume').value;mark()}
-$('evOn').onchange=()=>{S.events.enabled=$('evOn').checked;mark()};$('evBefore').onchange=()=>{S.events.day_before=$('evBefore').checked;mark()};$('evTime').oninput=()=>{S.events.time=$('evTime').value;mark()}
+for(const i of ['evOn','alEvents'])$(i).onchange=()=>{S.events.enabled=$('evOn').checked=$('alEvents').checked=$(i).checked;mark()}
+for(const [i,k] of [['alWeb','web'],['alPrayers','prayers'],['alSurahs','surahs']])$(i).onchange=()=>{S.alerts[k]=$(i).checked;mark()}
+act('alTest',async()=>say((await api('notify-test','POST',S)).results.join('\n')))
+;$('evBefore').onchange=()=>{S.events.day_before=$('evBefore').checked;mark()};$('evTime').oninput=()=>{S.events.time=$('evTime').value;mark()}
 setInterval(async()=>{try{const v=await api('state');V.days=v.days;V.events=v.events;V.feed=v.feed;V.history=v.history;head();hist()}catch{}},60000)
 ;(async()=>{try{V=await api('state');S=V.settings;draw();try{D=await api('devices');draw()}catch(e){say('Speakers could not be loaded. '+e.message)}
  masjids=(await api('places?q=london')).filter(p=>p.timezone==='Europe/London');london()}catch(e){say(e.message)}})()

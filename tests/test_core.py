@@ -1,5 +1,5 @@
 """Run: python -m unittest discover -s tests   (uses a pretend Home Assistant; makes no sound)"""
-import asyncio, datetime as dt, os, sys, tempfile, unittest
+import asyncio, datetime as dt, json, os, sys, tempfile, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "islamic_azan", "app"))
 os.environ["AZAN_DATA"] = tempfile.mkdtemp()
 import core, ha, server
@@ -35,6 +35,15 @@ class Schedule(unittest.TestCase):
         self.assertEqual({k: v["at"].strftime("%H:%M") for k, v in i.items() if k != "events"},
             {"fajr": "06:54", "zawaal": "12:01", "zohr_end": "13:07", "maghrib_notice": "15:46", "maghrib": "15:56", "surah1": "08:00", "surah2": "20:00"})
         self.assertEqual(i["events"]["message"], "Today: A. Tomorrow: B")
+
+    def test_notices_and_old_phones(self):
+        at = dt.datetime(2026, 12, 24, 7, 6)
+        self.assertEqual(core.notice({"id": "fajr", "offset": -10, "message": ""}, at), "Fajr is at 07:06, 10 minutes from now.")
+        self.assertEqual(core.notice({"id": "maghrib", "offset": 0, "message": ""}, at), "It is time for Maghrib, 07:06.")
+        self.assertEqual(core.notice({"id": "maghrib_notice", "offset": -10, "message": "Soon"}, at), "Soon")
+        old = json.loads(json.dumps(core.DEFAULTS)); del old["alerts"]; old["events"]["phones"] = ["mobile_app_x"]
+        self.assertEqual(core.clean(old)["alerts"], {"phones": ["mobile_app_x"], "web": True, "prayers": True, "surahs": False})
+        self.assertEqual(core.clean(core.clean(old)), core.clean(old))
 
     def test_only_today_and_tomorrow(self):
         ev = {"2026-12-23": ["past"], "2026-12-26": ["later"]}; day = dt.date(2026, 12, 24)
@@ -145,6 +154,29 @@ class Running(unittest.IsolatedAsyncioTestCase):
                  {"entity_id": "media_player.tv", "state": "playing", "attributes": {"media_content_id": "film"}}]
         await p.stop()
         self.assertEqual(f.calls, [("send_text_command", {"device_id": "d1", "text_command": "stop"}), ("media_stop", {"entity_id": "media_player.g"})])
+
+    async def test_group_with_its_own_speakers(self):
+        st = {x: {"state": "off", "attributes": {"volume_level": v}} for x, v in (("media_player.grp", 0.3), ("media_player.in", 0.1), ("media_player.out", 0.2))}
+        f = Fake(); f.calls = []; refused = []
+        async def speakers(): return [{"id": x, "group": "Google", "name": x[13:], "state": "off", "model": "Google Cast Group" if x.endswith("grp") else "Mini"} for x in st]
+        async def state(e): return {"state": st[e]["state"], "attributes": dict(st[e]["attributes"])}
+        async def call(d, s, **k):
+            f.calls.append((s, k)); e = k["entity_id"]
+            if s == "volume_set": st[e]["attributes"]["volume_level"] = k["volume_level"]
+            if s == "play_media":
+                if e.endswith("out") and not refused:
+                    refused.append(1); raise RuntimeError("Home Assistant said 500")
+                for x in ([e, "media_player.in"] if e.endswith("grp") else [e]):
+                    st[x]["state"] = "playing"; st[x]["attributes"]["media_content_id"] = k["media_content_id"]
+            if s == "media_stop": st[e]["state"] = "idle"
+        f.speakers, f.state, f.call = speakers, state, call
+        p = ha.Player(f, lambda a: "http://x/audio/" + a["file"], {})
+        r = await p.play({"kind": "audio", "speakers": ["media_player.in", "media_player.out", "media_player.grp"], "volume": 50, "message": ""}, {"file": "a.mp3", "seconds": 200}, "")
+        self.assertEqual(r, ["in: playing with its group", "out: playing", "grp: playing"])
+        self.assertEqual([k["entity_id"][13:] for s, k in f.calls if s == "play_media"], ["grp", "out", "out"])
+        await p.stop()
+        self.assertEqual([st["media_player." + x]["attributes"]["volume_level"] for x in ("in", "out", "grp")], [0.1, 0.2, 0.3])
+        self.assertFalse(p.saved or p.tasks or p.until)
 
     async def test_announce(self):
         f = Fake(); p = ha.Player(f, lambda a: "http://x/audio/" + a["file"], {})

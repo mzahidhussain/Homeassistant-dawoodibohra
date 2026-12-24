@@ -24,7 +24,9 @@ DEFAULTS = {
     "surahs": [{"id": "surah%d" % n, "name": "Surah %d" % n, "enabled": False, "time": t, "audio": "",
                 "days": [0, 1, 2, 3, 4, 5, 6], "speakers": [], "volume": None}
                for n, t in ((1, "08:00"), (2, "20:00"))],
-    "events": {"enabled": False, "time": "09:00", "day_before": True, "phones": [], "speakers": []},
+    "events": {"enabled": False, "time": "09:00", "day_before": True, "speakers": []},
+    # Notifications: phones are notify services of the Home Assistant app; web is the bell in Home Assistant
+    "alerts": {"phones": [], "web": True, "prayers": True, "surahs": False},
 }
 
 
@@ -104,8 +106,10 @@ def clean(raw):
                      speakers=_names(g.get("speakers", [])), volume=_vol(g.get("volume"), True))
     e = raw.get("events") or {}
     s["events"] = {"enabled": bool(e.get("enabled")), "time": _time(e.get("time", "09:00")),
-                   "day_before": bool(e.get("day_before", True)), "phones": _names(e.get("phones", [])),
-                   "speakers": _names(e.get("speakers", []))}
+                   "day_before": bool(e.get("day_before", True)), "speakers": _names(e.get("speakers", []))}
+    a = raw.get("alerts") or {"phones": e.get("phones", [])}     # before 0.4.0 only events had phones
+    s["alerts"] = {"phones": _names(a.get("phones", [])), "web": bool(a.get("web", True)),
+                   "prayers": bool(a.get("prayers", True)), "surahs": bool(a.get("surahs", False))}
     return s
 
 
@@ -121,6 +125,16 @@ def event_text(events, day, day_before):
         for name in events.get((day + dt.timedelta(1)).isoformat(), []):
             out.append("Tomorrow: " + name)
     return ". ".join(out)
+
+
+def notice(p, at):
+    """What a phone shows for a prayer time."""
+    if p["message"]:
+        return p["message"]
+    name, clock, n = {"fajr": "Fajr", "zawaal": "Zuhr", "zohr_end": "Zuhr end", "maghrib_notice": "Maghrib", "maghrib": "Maghrib"}[p["id"]], at.strftime("%H:%M"), p["offset"]
+    if not n:
+        return "It is time for %s, %s." % (name, clock)
+    return "%s %s at %s, %d minutes %s." % (name, "is" if n < 0 else "was", clock, abs(n), "from now" if n < 0 else "ago")
 
 
 def day_items(settings, feed, day):
@@ -140,16 +154,16 @@ def day_items(settings, feed, day):
         _, label, field, _, kind, _ = info[p["id"]]
         if field in today:
             at = dt.datetime.strptime(today[field], "%Y-%m-%d %H:%M:%S").replace(tzinfo=tz)
-            add(p, label, kind, at + dt.timedelta(minutes=p["offset"]))
+            add(p, label, kind, at + dt.timedelta(minutes=p["offset"]), notice=notice(p, at))
     for p in settings["surahs"]:
         if day.weekday() in p["days"]:
-            add(p, p["name"], "surah", dt.datetime.combine(day, dt.time.fromisoformat(p["time"]), tz))
+            add(p, p["name"], "surah", dt.datetime.combine(day, dt.time.fromisoformat(p["time"]), tz), notice="Surah time: " + p["name"])
     e = settings["events"]
     text = event_text(feed.get("events", {}), day, e["day_before"])
     if text:
         at = dt.datetime.combine(day, dt.time.fromisoformat(e["time"]), tz)
-        add({"id": "events", "enabled": e["enabled"], "message": text}, "Islamic events", "events", at)
-        out[-1].update(speakers=e["speakers"], phones=e["phones"])
+        add({"id": "events", "enabled": e["enabled"], "message": text}, "Islamic events", "events", at, notice=text)
+        out[-1].update(speakers=e["speakers"])
     return sorted(out, key=lambda x: x["at"].timestamp())
 
 
