@@ -63,6 +63,7 @@ class Player:
         self.ha, self.audio_url = ha, audio_url
         self.known = volumes      # last volume seen for each speaker while we were not using it
         self.saved, self.tasks, self.until, self.kind = {}, {}, {}, {}
+        self.stops, self.echoes = 0, {}      # stops counts Stop presses, so a sound that is still starting gives up
 
     def busy(self):
         now = time.monotonic()
@@ -105,6 +106,7 @@ class Player:
         if audio.get("youtube"):
             if not audio.get("alexa_phrase"):
                 return "Alexa cannot play a YouTube link. Add an Alexa phrase to it"
+        self.echoes[s["id"]] = s["player"]
         # Echo speakers cannot be handed a file on the home network. Two routes are possible.
         if audio.get("alexa_phrase"):
             await self.ha.call("alexa_devices", "send_text_command", device_id=s["id"][6:], text_command=audio["alexa_phrase"])
@@ -126,6 +128,7 @@ class Player:
         old = self.tasks.pop(e, None)
         if old:
             old.cancel()
+        stops = self.stops
         seconds = 10800 if video else audio["seconds"] if audio else 20
         self.until[e], self.kind[e] = time.monotonic() + seconds + 15, item["kind"]
         try:
@@ -134,9 +137,14 @@ class Player:
                 self.saved[e] = {"volume": v, "sonos": s.get("platform") == "sonos"}
                 if s.get("platform") == "sonos":
                     await self.ha.call("sonos", "snapshot", entity_id=e)
+            old = self.saved[e]
             await self.ha.call("media_player", "volume_set", entity_id=e, volume_level=item["volume"] / 100)
             ok = False
             for _ in range(2):
+                if self.stops != stops:
+                    self.saved[e] = old      # Stop came while we were setting the volume, so put it back again
+                    await self._restore(e)
+                    return "stopped"
                 if video:
                     await self.ha.call("media_player", "play_media", entity_id=e, media_content_type="cast",
                                        media_content_id=json.dumps({"app_name": "youtube", "media_id": video}))
@@ -149,6 +157,9 @@ class Player:
                     await self.ha.call("tts", "speak", entity_id=tts, media_player_entity_id=e, message=item["message"])
                 for _ in range(20 if video else 10):
                     await asyncio.sleep(1)
+                    if self.stops != stops:
+                        await self.ha.call("media_player", "media_stop", entity_id=e)   # it may have begun after Stop
+                        return "stopped"
                     if (await self.ha.state(e))["state"] in ("playing", "buffering"):
                         ok = True
                         break
@@ -210,7 +221,23 @@ class Player:
             log.exception("Could not put %s back", e)
 
     async def stop(self):
-        for e in list(self.saved):
+        self.stops += 1
+        for sid, player in list(self.echoes.items()):
+            try:
+                if player:
+                    await self.ha.call("media_player", "media_stop", entity_id=player)
+                else:
+                    await self.ha.call("alexa_devices", "send_text_command", device_id=sid[6:], text_command="stop")
+            except Exception:
+                log.exception("Could not stop %s", sid)
+        self.echoes.clear()
+        ours = []
+        try:      # also anything we started before the app was restarted
+            ours = [s["entity_id"] for s in await self.ha.states() if s["state"] in ("playing", "buffering", "paused")
+                    and str(s["attributes"].get("media_content_id", "")).startswith(self.audio_url({"file": ""}))]
+        except Exception:
+            log.exception("Could not look for playing speakers")
+        for e in dict.fromkeys(list(self.saved) + ours):
             t = self.tasks.pop(e, None)
             if t:
                 t.cancel()

@@ -100,7 +100,7 @@ fieldset{border:0;padding:0;margin:0 0 14px;display:grid;grid-template-columns:r
 <script>{
 const $=i=>document.getElementById(i),el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e}
 let S,V,D={speakers:[],phones:[],voices:[]},changed=false
-const say=t=>{$('msg').textContent=t;if(t)scrollTo({top:0,behavior:'smooth'})}
+const say=t=>{$('msg').textContent=t}
 const mark=()=>{changed=true;$('dirty').textContent='You have changes that are not saved'}
 async function api(path,method='GET',body){const o={method,headers:{'X-Azan':'1'}};if(body instanceof FormData)o.body=body;else if(body){o.body=JSON.stringify(body);o.headers['Content-Type']='application/json'}
  const r=await fetch('api/'+path,o),j=await r.json().catch(()=>({error:'The app did not answer properly'}));if(!r.ok)throw Error(j.error||'Something went wrong');return j}
@@ -116,7 +116,8 @@ function speakerTicks(list){const box=el('div'),all=[...D.speakers.filter(s=>s.g
  if(!all.length)box.append('No '+S.system+' or Wi-Fi speakers found in Home Assistant yet. See the help on the Speakers page.');return box}
 const audioPick=o=>field('Recording',choose([['','Choose a recording'],...Object.values(V.library).map(a=>[a.id,a.name+(a.youtube?' (YouTube)':'')])],o.audio,v=>o.audio=v))
 const own=o=>el('details',{},el('summary',{textContent:o.speakers.length||o.volume!==null?'Uses its own speakers or volume':'Different speakers or volume'}),speakerTicks(o.speakers),field('Volume (empty uses the main one)',inp({type:'number',min:0,max:100,value:o.volume??''},v=>o.volume=v===''?null:+v)))
-function test(id){const b=el('button',{textContent:'Test now'});b.onclick=run(b,async()=>{if(changed)throw Error('Save your settings first, then test.');say('Testing');say((await api('test/'+id,'POST')).results.join('\n'));V.history=(await api('state')).history;hist()});return b}
+function test(id){const b=el('button',{textContent:'Test now'});b.onclick=run(b,async()=>{if(changed)throw Error('Save your settings first, then test.');say('Testing');say((await api('test/'+id,'POST')).results.join('\n'));V.history=(await api('state')).history;hist()});
+ const s=el('button',{textContent:'Stop'});s.onclick=run(s,async()=>{await api('stop','POST');say('Stopped')});return el('div',{className:'row'},b,s)}
 function hist(){$('history').replaceChildren(...V.history.map(h=>el('li',{textContent:new Date(h.at).toLocaleString('en-GB',{timeZone:S.location.timezone,dateStyle:'medium',timeStyle:'short'})+(h.test?' (test) ':' ')+h.label+': '+h.results.join('; ')})));if(!V.history.length)$('history').append(el('li',{textContent:'Nothing yet'}))}
 const nice=d=>new Date(d+'T12:00:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})
 function head(){const d=V.days[0];$('date').textContent=nice(d.date);$('where').textContent=(d.hijri?d.hijri+'H, ':'')+S.location.name

@@ -18,6 +18,7 @@ class Fake:
         {"id": "media_player.s", "group": "Wi-Fi", "platform": "sonos", "name": "S", "state": "off"},
         {"id": "alexa:d1", "group": "Alexa", "name": "E", "state": "on", "player": "", "announce": "notify.e_announce", "speak": "notify.e_speak"}]
     async def state(self, e): return self.st
+    async def states(self): return getattr(self, "all", [])
     async def call(self, d, s, **k):
         self.calls.append((s, k))
         if s in ("play_media", "speak"): self.st["state"] = "playing"
@@ -100,11 +101,11 @@ class Running(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(a.ran, [])
 
     async def test_play_then_stop_restores(self):
-        f = Fake(); p = ha.Player(f, lambda a: "http://x/a.mp3", {})
+        f = Fake(); p = ha.Player(f, lambda a: "http://x/audio/" + a["file"], {})
         item = {"kind": "audio", "speakers": ["media_player.g", "media_player.s", "alexa:d1"], "volume": 50, "message": ""}
-        r = await p.play(item, {"seconds": 200, "alexa_phrase": ""}, "")
+        r = await p.play(item, {"file": "a.mp3", "seconds": 200, "alexa_phrase": ""}, "")
         self.assertEqual(r[:2], ["G: playing", "S: playing"]); self.assertIn("cannot play", r[2]); self.assertTrue(p.busy())
-        await p.play(item, {"seconds": 200, "alexa_phrase": "play azan"}, "")     # a second sound must not lose the first volume
+        await p.play(item, {"file": "a.mp3", "seconds": 200, "alexa_phrase": "play azan"}, "")     # a second sound must not lose the first volume
         await p.stop()
         self.assertFalse(p.busy()); self.assertFalse(p.tasks)
         self.assertEqual([k["volume_level"] for s, k in f.calls if s == "volume_set"][-1], 0.2)
@@ -112,7 +113,7 @@ class Running(unittest.IsolatedAsyncioTestCase):
         self.assertIn(("send_text_command", {"device_id": "d1", "text_command": "play azan"}), f.calls)
 
     async def test_youtube_only_on_screens(self):
-        f = Fake(); p = ha.Player(f, None, {}); base = f.speakers
+        f = Fake(); p = ha.Player(f, lambda a: "http://x/audio/" + a["file"], {}); base = f.speakers
         async def speakers(): return await base() + [{"id": "media_player.hub", "group": "Google", "name": "Hub", "state": "off", "video": True}]
         f.speakers = speakers
         r = await p.play({"kind": "surah", "speakers": ["media_player.hub", "media_player.g", "alexa:d1"], "volume": 30, "message": ""},
@@ -121,8 +122,26 @@ class Running(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sum(s == "play_media" for s, _ in f.calls), 1); self.assertTrue(p.busy())
         await p.stop(); self.assertFalse(p.busy())
 
+    async def test_stop_while_starting(self):
+        f = Fake(); p = ha.Player(f, lambda a: "http://x/audio/" + a["file"], {}); real = f.call
+        async def call(d, s, **k):
+            await real(d, s, **k); f.st["state"] = "off"     # a slow speaker: not playing yet
+        f.call = call
+        job = asyncio.create_task(p.play({"kind": "audio", "speakers": ["media_player.g"], "volume": 50, "message": ""}, {"file": "a.mp3", "seconds": 200, "alexa_phrase": ""}, ""))
+        await asyncio.sleep(0.5); await p.stop()
+        self.assertEqual(await job, ["G: stopped"]); self.assertFalse(p.busy()); self.assertFalse(p.saved)
+        self.assertEqual(sum(s == "play_media" for s, _ in f.calls), 1)
+        self.assertEqual([k["volume_level"] for s, k in f.calls if s == "volume_set"][-1], 0.2)
+
+    async def test_stop_after_restart_and_echo(self):
+        f = Fake(); p = ha.Player(f, lambda a: "http://x/audio/" + a["file"], {}); p.echoes = {"alexa:d1": ""}
+        f.all = [{"entity_id": "media_player.g", "state": "playing", "attributes": {"media_content_id": "http://x/audio/a.mp3"}},
+                 {"entity_id": "media_player.tv", "state": "playing", "attributes": {"media_content_id": "film"}}]
+        await p.stop()
+        self.assertEqual(f.calls, [("send_text_command", {"device_id": "d1", "text_command": "stop"}), ("media_stop", {"entity_id": "media_player.g"})])
+
     async def test_announce(self):
-        f = Fake(); p = ha.Player(f, None, {})
+        f = Fake(); p = ha.Player(f, lambda a: "http://x/audio/" + a["file"], {})
         await p.play({"kind": "announce", "speakers": ["media_player.g", "alexa:d1"], "volume": 30, "message": "Hi"}, None, "tts.x")
         self.assertIn(("send_message", {"entity_id": "notify.e_announce", "message": "Hi"}), f.calls)
         self.assertIn(("speak", {"entity_id": "tts.x", "media_player_entity_id": "media_player.g", "message": "Hi"}), f.calls)
