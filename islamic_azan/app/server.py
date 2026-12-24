@@ -1,4 +1,4 @@
-"""Azan and Surah: settings page, audio library and scheduler for Home Assistant."""
+"""Dawoodi Bohra Azan: settings page, audio library and scheduler for Home Assistant."""
 import asyncio, datetime as dt, json, logging, os, socket
 from urllib.parse import unquote
 from zoneinfo import ZoneInfo
@@ -121,7 +121,7 @@ class App:
         group = item["kind"] if item["kind"] in ("events", "surah") else "prayer"
         title, tag = item["label"] + (" (test)" if test else ""), "azan_and_surah_" + group      # a new one replaces the last of its group
         jobs = [(p.replace("mobile_app_", ""), self.ha.call("notify", p, title=title, message=item["notice"], data={
-            "tag": tag, "channel": "Azan and events", "importance": "high", "ttl": 0, "priority": "high",
+            "tag": tag, "channel": "Azan and miqaat", "importance": "high", "ttl": 0, "priority": "high",
             "push": {"interruption-level": "time-sensitive"}})) for p in alerts["phones"]]
         if alerts["web"]:
             jobs.append(("Home Assistant website", self.ha.call("persistent_notification", "create", title=title, message=item["notice"], notification_id=tag)))
@@ -357,14 +357,20 @@ class App:
                 return web.json_response({"results": results, "playing": any(": playing" in x for x in results),
                                           "seconds": audio.get("seconds", 0)})
         if want == "events":
-            return bad("There is no Islamic event today or tomorrow, so there is nothing to announce")
+            text = "This is a test. There is no miqaat today%s." % (" or tomorrow" if s["events"]["day_before"] else "")
+            item = {"id": want, "label": "Miqaat", "kind": "events", "audio": "", "message": text, "notice": text,
+                    "speakers": s["events"]["speakers"], "volume": s["volume"]}
+            results = await self.run(item, True, s)
+            if not item["speakers"]:
+                results = ["No speakers are ticked for miqaat, so nothing was spoken"] + results
+            return web.json_response({"results": results, "playing": False, "seconds": 0})
         return bad("Nothing to test yet. Check that the prayer times have loaded")
 
     async def h_notify_test(self, r):
         alerts = core.clean(await r.json())["alerts"]
         if not alerts["phones"] and not alerts["web"]:
             return bad("Tick a phone or the Home Assistant website first")
-        item = {"label": "Azan and Surah", "kind": "events", "notice": "Notifications are working. Azan and event alerts will look like this."}
+        item = {"label": "Dawoodi Bohra Azan", "kind": "events", "notice": "Notifications are working. Azan and miqaat alerts will look like this."}
         return web.json_response({"results": await self.notify(item, alerts, True)})
 
     async def h_check(self, r):

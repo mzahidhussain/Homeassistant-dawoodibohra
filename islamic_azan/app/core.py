@@ -162,7 +162,7 @@ def day_items(settings, feed, day):
     text = event_text(feed.get("events", {}), day, e["day_before"])
     if text:
         at = dt.datetime.combine(day, dt.time.fromisoformat(e["time"]), tz)
-        add({"id": "events", "enabled": e["enabled"], "message": text}, "Islamic events", "events", at, notice=text)
+        add({"id": "events", "enabled": e["enabled"], "message": "Miqaat announcement. " + text}, "Miqaat", "events", at, notice=text)
         out[-1].update(speakers=e["speakers"])
     return sorted(out, key=lambda x: x["at"].timestamp())
 

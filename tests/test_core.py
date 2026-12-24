@@ -34,7 +34,7 @@ class Schedule(unittest.TestCase):
         i = self.times("2026-12-24")
         self.assertEqual({k: v["at"].strftime("%H:%M") for k, v in i.items() if k != "events"},
             {"fajr": "06:54", "zawaal": "12:01", "zohr_end": "13:07", "maghrib_notice": "15:46", "maghrib": "15:56", "surah1": "08:00", "surah2": "20:00"})
-        self.assertEqual(i["events"]["message"], "Today: A. Tomorrow: B")
+        self.assertEqual(i["events"]["message"], "Miqaat announcement. Today: A. Tomorrow: B")
 
     def test_notices_and_old_phones(self):
         at = dt.datetime(2026, 12, 24, 7, 6)
@@ -177,6 +177,23 @@ class Running(unittest.IsolatedAsyncioTestCase):
         await p.stop()
         self.assertEqual([st["media_player." + x]["attributes"]["volume_level"] for x in ("in", "out", "grp")], [0.1, 0.2, 0.3])
         self.assertFalse(p.saved or p.tasks or p.until)
+
+    async def test_miqaat_on_every_kind_of_speaker(self):
+        a = server.App(); f = Fake(); a.ha = f; a.player = ha.Player(f, lambda x: "", {}); a.save_state = lambda: None
+        s = core.clean(json.loads(json.dumps(core.DEFAULTS))); s["tts_entity"] = "tts.x"
+        s["events"].update(enabled=True, speakers=["media_player.g", "media_player.s", "alexa:d1"])
+        s["alerts"]["phones"] = ["mobile_app_x"]
+        item = [i for i in core.day_items(s, feed(s, "2026-12-24"), dt.date(2026, 12, 24)) if i["id"] == "events"][0]
+        self.assertEqual(item["message"], "Miqaat announcement. Today: A. Tomorrow: B")
+        r = await a.run(item, False, s)      # Google chosen: Google and Wi-Fi speak, Echo stays silent
+        self.assertEqual(r[:2], ["G: playing", "S: playing"]); self.assertEqual(len(r), 4)
+        self.assertEqual({k["media_player_entity_id"] for n, k in f.calls if n == "speak"}, {"media_player.g", "media_player.s"})
+        self.assertEqual([k["message"] for n, k in f.calls if n == "mobile_app_x"], ["Today: A. Tomorrow: B"])
+        await a.player.stop(); f.calls.clear(); s["system"] = "Alexa"
+        r = await a.run(item, False, s)      # Alexa chosen: Echo and Wi-Fi speak, Google stays silent
+        self.assertEqual(r[:2], ["S: playing", "E: announcement sent"])
+        self.assertIn(("send_message", {"entity_id": "notify.e_announce", "message": item["message"]}), f.calls)
+        self.assertNotIn("media_player.g", str(f.calls)); await a.player.stop()
 
     async def test_announce(self):
         f = Fake(); p = ha.Player(f, lambda a: "http://x/audio/" + a["file"], {})

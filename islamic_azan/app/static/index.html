@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Azan and surah</title>
+<title>Dawoodi Bohra Azan</title>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0d1a1f);--ink:light-dark(#10242b,#e9f1f0);--soft:light-dark(#53686e,#9db3b5);--line:light-dark(#d5dfdf,#2a3f46);--zone:light-dark(#eef5f3,#14272e);--main:#0b4f5c;--gold:#f2b83b;--bad:light-dark(#a32414,#ff9d8c)}
 *{box-sizing:border-box;min-width:0}
@@ -94,25 +94,41 @@ fieldset{border:0;padding:0;margin:0 0 14px;display:grid;grid-template-columns:r
 
 <section data-tab="Prayers" class="band"><div><h2>Prayer times</h2><div id="prayers"></div></div></section>
 <section data-tab="Surahs" class="band zone"><div><h2>Daily surahs</h2><p class="soft">For each surah, choose a saved recording or add your own, set the time and days, tick its name to turn it on, then save.</p><div id="surahs"></div></div></section>
-<section data-tab="Events" class="band"><div><h2>Islamic event alerts</h2><p class="soft">Only events for today and tomorrow are shown and announced. On days with no event, nothing is said.</p><ul id="coming"></ul><label class="tick"><input type="checkbox" id="evOn"> Tell me about events</label><label class="tick"><input type="checkbox" id="evBefore"> Also announce tomorrow's events</label>
-<div class="grid"><div><label for="evTime">Time</label><input id="evTime" type="time"></div></div><p class="soft">Events are also sent to the phones you tick under Notifications.</p><h3>Speak on</h3><div id="evSpeakers"></div>
+<section data-tab="Miqaat" class="band"><div><h2>Miqaat announcements</h2><p class="soft">Only miqaat for today and tomorrow are shown and announced. On other days nothing is said.</p><ul id="coming"></ul><label class="tick"><input type="checkbox" id="evOn"> Announce miqaat</label><label class="tick"><input type="checkbox" id="evBefore"> Also announce tomorrow's miqaat</label>
+<div class="grid"><div><label for="evTime">Time</label><input id="evTime" type="time"></div></div><p class="soft">Miqaat are also sent to the phones you tick under Notifications.</p><h3>Speak on</h3><div id="evSpeakers"></div>
 <div id="evTest"></div></div></section>
-<section data-tab="Notifications" class="band"><div><h2>Notifications</h2><p class="soft">Azan times and Islamic events can appear on your phone and in Home Assistant, at the same moment as the sound.</p>
+<section data-tab="Notifications" class="band"><div><h2>Notifications</h2><p class="soft">Azan times and miqaat can appear on your phone and in Home Assistant, at the same moment as the sound.</p>
 <h3>Phones and tablets</h3><div id="alPhones"></div>
 <h3>Home Assistant website</h3><label class="tick"><input type="checkbox" id="alWeb"> Show under Notifications (the bell) in the Home Assistant sidebar</label>
-<h3>Tell me about</h3><label class="tick"><input type="checkbox" id="alPrayers"> Azan and prayer times</label><label class="tick"><input type="checkbox" id="alSurahs"> Surahs</label><label class="tick"><input type="checkbox" id="alEvents"> Islamic events, today and tomorrow</label>
+<h3>Tell me about</h3><label class="tick"><input type="checkbox" id="alPrayers"> Azan and prayer times</label><label class="tick"><input type="checkbox" id="alSurahs"> Surahs</label><label class="tick"><input type="checkbox" id="alEvents"> Miqaat, today and tomorrow</label>
 <div class="row" style="margin-top:12px"><button id="alTest">Send a test notification</button></div>
 <details class="item"><summary><b>My phone is not listed, or nothing arrives</b></summary>
 <ol><li>Install the <b>Home Assistant</b> app from the App Store or Google Play and sign in to this Home Assistant.</li>
 <li>Allow notifications when the app asks. If you said no before, turn them on for Home Assistant in the phone's own settings.</li>
 <li>Restart Home Assistant once if the phone still is not listed here.</li>
-<li>If alerts are silent, check Do Not Disturb or Focus. On Android, also check the sound of the "Azan and events" notification channel.</li></ol>
+<li>If alerts are silent, check Do Not Disturb or Focus. On Android, also check the sound of the "Azan and miqaat" notification channel.</li></ol>
 <p class="soft">The phone app must be installed, but it does not need to be open. The website shows alerts in the bell list and does not make a sound.</p></details></div></section>
 <section data-tab="Today" class="band zone"><div><h2>What has played</h2><ul id="history"></ul></div></section>
+<section data-tab="Help" class="band"><div><h2>Set up and test in 10 minutes</h2>
+<ol><li><b>Location:</b> choose your masjid or city. The prayer times at the top change to match.</li>
+<li><b>Speakers:</b> choose Google or Alexa, tick your speakers, set the volume, and choose a voice for the spoken notices.</li>
+<li><b>Prayers:</b> under Fajr azan, add your azan as an MP3 or a link. Wait until it says <b>Ready</b>, then press <b>Test now</b>. You should hear it. Press <b>Stop sound</b> to end it. Then choose the same recording for Zawaal and Maghrib.</li>
+<li><b>Surahs:</b> add a surah, set the time and days, tick its name to turn it on, and press Test now.</li>
+<li><b>Miqaat:</b> tick <b>Announce miqaat</b>, choose the time and the speakers, and press Test now.</li>
+<li><b>Notifications:</b> tick your phone and press <b>Send a test notification</b>.</li>
+<li><b>Today:</b> tick <b>Play azan and surahs automatically</b>, then press <b>Save settings</b>. Nothing plays by itself until you do this.</li></ol>
+<p>After the next prayer time, open Today and look under <b>What has played</b>. It shows what each speaker did.</p>
+<h2>If something is wrong</h2>
+<ul><li><b>No sound:</b> read the message after Test now. It names each speaker and says what went wrong. Then check the help on the Speakers page.</li>
+<li><b>Wrong prayer times:</b> check the place on the Location page, then press Update times now.</li>
+<li><b>A recording says Problem:</b> the message says why. YouTube links only play on Google screens and TVs.</li>
+<li><b>An update is not showing:</b> refresh this page. In the phone app, pull down to refresh.</li></ul>
+<h2>Tell us how it went</h2>
+<p>Say which speakers you have, what you pressed, what happened, and the message you saw. A picture of the screen helps. Send it to the person who invited you, or <a href="https://github.com/mzahidhussain/Homeassistant-dawoodibohra/issues" target="_blank" rel="noopener">report it on GitHub</a>, which is public. Never send passwords or codes.</p></div></section>
 <div id="savebar"><div id="msg" role="status" title="Tap to close"></div><div class="row"><button class="go" id="save">Save settings</button><button id="stop">Stop sound</button><span class="soft" id="dirty"></span></div></div>
 <script>{
 const $=i=>document.getElementById(i),el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e}
-let S,V,D={speakers:[],phones:[],voices:[]},changed=false
+let S,V,D={speakers:[],phones:[],voices:[],waiting:true},changed=false
 const say=t=>{$('msg').textContent=t}
 const mark=()=>{changed=true;$('dirty').textContent='You have changes that are not saved'}
 async function api(path,method='GET',body){const o={method,headers:{'X-Azan':'1'}};if(body instanceof FormData)o.body=body;else if(body){o.body=JSON.stringify(body);o.headers['Content-Type']='application/json'}
@@ -151,10 +167,10 @@ function hist(){$('history').replaceChildren(...V.history.map(h=>el('li',{textCo
 const nice=d=>new Date(d+'T12:00:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})
 function head(){const d=V.days[0];$('date').textContent=nice(d.date);$('where').textContent=(d.hijri?d.hijri+'H, ':'')+S.location.name
  let next=false;$('today').replaceChildren(...d.items.filter(i=>i.id!=='events').map(i=>{const n=!next&&!i.past&&i.enabled;if(n)next=true;return el('div',{className:(n?'next ':'')+(i.enabled?'':'off')},el('b',{textContent:i.time}),i.label)}))
- const e=V.events.find(x=>x.date===d.date);const m=V.events.find(x=>x.date===V.days[1].date);$('todayEvents').replaceChildren(el('p',{textContent:(e?'Today: '+e.names.join(', '):'No Islamic event today')+'. '+(m?'Tomorrow: '+m.names.join(', '):'None tomorrow')+'.',style:'margin-top:14px'}))
+ const e=V.events.find(x=>x.date===d.date);const m=V.events.find(x=>x.date===V.days[1].date);$('todayEvents').replaceChildren(el('p',{textContent:(e?'Today: '+e.names.join(', '):'No miqaat today')+'. '+(m?'Tomorrow: '+m.names.join(', '):'None tomorrow')+'.',style:'margin-top:14px'}))
  $('feed').textContent=(V.feed.ok?'Times are saved until '+nice(V.feed.until)+'. ':'No times saved for this place yet. ')+V.feed.error;$('feed').className=V.feed.ok&&!V.feed.error?'soft':'bad'}
 function draw(){head();hist();$('enabled').checked=S.enabled;$('volume').value=S.volume
- $('speakers').replaceChildren(speakerTicks(S.speakers));for(const g of ['Google','Alexa']){const n=D.speakers.filter(s=>s.group===g).length;$(g+'State').textContent=n?n+' connected':'Not connected yet'}
+ $('speakers').replaceChildren(speakerTicks(S.speakers));for(const g of ['Google','Alexa']){const n=D.speakers.filter(s=>s.group===g).length;$(g+'State').textContent=D.waiting?'Checking':n?n+' connected':'Not connected yet'}
  document.querySelector('[name=sys][value='+S.system+']').checked=true;$('google').hidden=S.system!=='Google';$('alexa').hidden=S.system!=='Alexa';const t=choose([['','Choose a voice'],...D.voices.map(v=>[v.id,v.name])],S.tts_entity,v=>S.tts_entity=v);t.id='tts';$('tts').replaceWith(t)
  $('library').replaceChildren(...Object.values(V.library).map(a=>{const del=el('button',{textContent:'Delete'})
   del.onclick=run(del,async()=>{if(!confirm('Delete '+a.name+'?'))return;V=await api('audio/'+a.id,'DELETE');draw()})
@@ -164,7 +180,7 @@ function draw(){head();hist();$('enabled').checked=S.enabled;$('volume').value=S
  const e=S.events;$('evOn').checked=e.enabled;$('evBefore').checked=e.day_before;$('evTime').value=e.time;$('evSpeakers').replaceChildren(speakerTicks(e.speakers))
  const al=S.alerts,ph=[...new Set([...D.phones,...al.phones])];$('alPhones').replaceChildren(...ph.map(p=>tick(p.replace('mobile_app_','').replaceAll('_',' ')+(D.phones.includes(p)?'':', not found now'),al.phones.includes(p),on=>al.phones=on?[...al.phones,p]:al.phones.filter(x=>x!==p))));if(!ph.length)$('alPhones').append('No phone found yet. See the help below.')
  $('alWeb').checked=al.web;$('alPrayers').checked=al.prayers;$('alSurahs').checked=al.surahs;$('alEvents').checked=e.enabled
- $('coming').replaceChildren(...V.days.map((d,n)=>{const x=V.events.find(e=>e.date===d.date);return el('li',{textContent:(n?'Tomorrow, ':'Today, ')+nice(d.date)+(d.hijri?' ('+d.hijri+'H)':'')+': '+(x?x.names.join(', '):'no event')})}))
+ $('coming').replaceChildren(...V.days.map((d,n)=>{const x=V.events.find(e=>e.date===d.date);return el('li',{textContent:(n?'Tomorrow, ':'Today, ')+nice(d.date)+(d.hijri?' ('+d.hijri+'H)':'')+': '+(x?x.names.join(', '):'no miqaat')})}))
  $('evTest').replaceChildren(test('events'))}
 const setPlace=async p=>{S.location=p;$('placeResults').replaceChildren();await save('Location is now '+p.name)}
 async function save(text){V=await api('settings','PUT',S);S=V.settings;changed=false;$('dirty').textContent='';draw();london();say(V.feed.error||text||'Saved')}
@@ -180,10 +196,12 @@ act('scan',async()=>{$('scanOut').textContent='Searching for 5 seconds';const [l
 for(const b of document.querySelectorAll('.check'))b.onclick=run(b,async()=>{D=await api('devices');draw();const n=D.speakers.filter(s=>s.group===S.system).length,w=D.speakers.filter(s=>s.group==='Wi-Fi').length;say('Found '+n+' '+S.system+' and '+w+' Wi-Fi speakers. Tick the ones you want under Speakers to play on, then save.')})
 for(const i of document.getElementsByName('sys'))i.onchange=()=>{S.system=i.value;mark();draw()}
 const secs=[...document.querySelectorAll('section')],tabs=[...new Set(secs.map(x=>x.dataset.tab))]
+function middle(){const c=$('tabs').querySelector('[aria-current]');if(c){const w=c.parentElement;w.scrollLeft=c.offsetLeft-w.offsetLeft-(w.clientWidth-c.clientWidth)/2}}
+addEventListener('resize',middle)
 function show(t){document.body.dataset.tab=t;for(const x of secs)x.hidden=x.dataset.tab!==t;for(const b of $('tabs').querySelectorAll('button'))b.textContent===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')
- const c=$('tabs').querySelector('[aria-current]');if(c){const w=c.parentElement;w.scrollLeft=c.offsetLeft-w.offsetLeft-(w.clientWidth-c.clientWidth)/2}
+ middle()
  if($('tabs').getBoundingClientRect().top<=0)scrollTo(0,$('tabs').offsetTop&&$('top').offsetHeight)}
-$('tabs').firstChild.append(...tabs.map(t=>{const b=el('button',{textContent:t});b.onclick=()=>show(t);return b}));show('Today')
+$('tabs').firstChild.append(...tabs.map(t=>{const b=el('button',{textContent:t});b.onclick=()=>show(t);return b}));{const t=decodeURIComponent(location.hash.slice(1));show(tabs.includes(t)?t:'Today')}
 act('addurl',async()=>{const l=await api('audio/url','POST',{url:$('url').value});V.library=l.library;$('url').value='';draw();say('Recording saved')})
 $('file').onchange=run($('file'),async()=>{const f=$('file').files[0];if(!f)return;const d=new FormData();d.append('file',f);say('Uploading');V.library=(await api('audio/upload','POST',d)).library;$('file').value='';draw();say('Recording saved')})
 $('enabled').onchange=()=>{S.enabled=$('enabled').checked;mark()};$('volume').oninput=()=>{S.volume=+$('volume').value;mark()}

@@ -1,5 +1,10 @@
 # Changes
 
+## 0.4.1
+- New name: Dawoodi Bohra Azan. Settings and recordings are kept.
+- Events are now called miqaat. Test works on any day, even with no miqaat.
+- A Help page with setup and test steps.
+
 ## 0.4.0
 - Notifications for azan times and events, on phones with the Home Assistant app and under the bell on the Home Assistant website. Choose them on the new Notifications page.
 - Each surah and azan shows whether its file or video is good and which speakers can play it. You can listen on the page first.

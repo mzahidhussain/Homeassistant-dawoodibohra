@@ -1,7 +1,7 @@
-name: Azan and Surah
-version: "0.4.0"
+name: Dawoodi Bohra Azan
+version: "0.4.1"
 slug: islamic_azan
-description: Azan at prayer times, two daily surahs, and Islamic event alerts on your speakers
+description: Azan, daily surahs and miqaat announcements for Google and Wi-Fi speakers
 arch:
   - amd64
   - aarch64
