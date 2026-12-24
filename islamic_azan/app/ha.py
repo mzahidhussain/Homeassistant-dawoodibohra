@@ -1,11 +1,13 @@
 """Home Assistant client and speaker playback."""
 import asyncio, json, logging, time
 log = logging.getLogger("azan")
-GROUPS = {"cast": "Google", "alexa_devices": "Alexa", "sonos": "Sonos"}
-SPEAKERS = """{% set ns = namespace(o=[]) %}{% for p in ['cast','alexa_devices','sonos'] %}
+# Home Assistant integrations for speakers that are not Google or Alexa
+WIFI = ["sonos", "bluesound", "heos", "linkplay", "wiim", "yamaha_musiccast", "denonavr", "bang_olufsen", "bose_soundtouch",
+        "soundtouch", "squeezebox", "apple_tv", "openhome", "frontier_silicon", "music_assistant", "snapcast", "dlna_dmr"]
+SPEAKERS = """{% set ns = namespace(o=[]) %}{% for p in ['cast','alexa_devices'] + WIFI_LIST %}
 {% for e in integration_entities(p) if e.split('.')[0] in ['media_player','notify'] %}{% set d = device_id(e) %}
 {% set ns.o = ns.o + [[p, e, d, (device_attr(d,'name_by_user') or device_attr(d,'name')) if d else e, device_attr(d,'model') if d else '', states(e), state_attr(e,'device_class') or '']] %}
-{% endfor %}{% endfor %}{{ ns.o | to_json }}"""
+{% endfor %}{% endfor %}{{ ns.o | to_json }}""".replace("WIFI_LIST", json.dumps(WIFI))
 
 
 class HA:
@@ -42,7 +44,9 @@ class HA:
                 elif entity.endswith("_speak"):
                     x["speak"] = entity
             elif entity.startswith("media_player."):
-                out.append({"id": entity, "group": GROUPS[platform], "name": name, "model": model or "", "state": state,
+                if platform != "cast" and (kind == "tv" or (platform == "dlna_dmr" and kind != "speaker")):
+                    continue
+                out.append({"id": entity, "group": "Google" if platform == "cast" else "Wi-Fi", "platform": platform, "name": name, "model": model or "", "state": state,
                             "video": platform == "cast" and kind != "speaker" and model != "Google Cast Group"})
         return sorted(out + list(echo.values()), key=lambda x: (x["group"], x["name"]))
 
@@ -70,9 +74,11 @@ class Player:
             if s["entity_id"].startswith("media_player.") and v is not None and s["entity_id"] not in self.until:
                 self.known[s["entity_id"]] = v
 
-    async def play(self, item, audio, tts):
+    async def play(self, item, audio, tts, choose=None):
         """Returns one plain-English result per speaker."""
         found = {s["id"]: s for s in await self.ha.speakers()}
+        if choose:
+            item = {**item, "speakers": choose(found)}
         if not item["speakers"]:
             return ["No speaker chosen"]
 
@@ -125,8 +131,8 @@ class Player:
         try:
             if e not in self.saved:
                 v = (await self.ha.state(e))["attributes"].get("volume_level", self.known.get(e))
-                self.saved[e] = {"volume": v, "sonos": s["group"] == "Sonos"}
-                if s["group"] == "Sonos":
+                self.saved[e] = {"volume": v, "sonos": s.get("platform") == "sonos"}
+                if s.get("platform") == "sonos":
                     await self.ha.call("sonos", "snapshot", entity_id=e)
             await self.ha.call("media_player", "volume_set", entity_id=e, volume_level=item["volume"] / 100)
             ok = False

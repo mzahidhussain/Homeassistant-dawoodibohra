@@ -1,5 +1,9 @@
 # Changes
 
+## 0.3.0
+- Choose Google or Alexa. Only that system is shown and played, plus Wi-Fi speakers such as Sonos.
+- Setup help for Google and Wi-Fi speakers, and separate pages for each part of the settings.
+
 ## 0.2.0
 - Step-by-step help for connecting Alexa, including the one-time password, for phone and computer.
 

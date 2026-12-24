@@ -17,6 +17,7 @@ DEFAULTS = {
     "enabled": False,  # master switch: nothing plays on schedule until the owner turns it on
     "location": {"id": 222, "name": "Al-Husayni Masjid London, UK", "latitude": 51.542843,
                  "longitude": -0.364166, "timezone": "Europe/London"},
+    "system": "Google",  # Google or Alexa; Wi-Fi speakers always work beside either
     "tts_entity": "", "speakers": [], "volume": 40,
     "prayers": [{"id": p[0], "enabled": True, "offset": p[3], "message": p[5], "audio": "",
                  "speakers": [], "volume": None} for p in PRAYERS],
@@ -78,6 +79,9 @@ def clean(raw):
         raise ValueError("Time zone is not valid")
     s["location"] = {"id": l.get("id"), "name": str(l["name"])[:100], "latitude": lat, "longitude": lon,
                      "timezone": l["timezone"]}
+    if raw.get("system", "Google") not in ("Google", "Alexa"):
+        raise ValueError("Choose Google or Alexa")
+    s["system"] = raw.get("system", "Google")
     s["tts_entity"] = str(raw.get("tts_entity") or "")
     s["speakers"], s["volume"] = _names(raw.get("speakers", [])), _vol(raw.get("volume", 40), False)
     given = {p["id"]: p for p in raw.get("prayers", [])}
@@ -147,6 +151,19 @@ def day_items(settings, feed, day):
         add({"id": "events", "enabled": e["enabled"], "message": text}, "Islamic events", "events", at)
         out[-1].update(speakers=e["speakers"], phones=e["phones"])
     return sorted(out, key=lambda x: x["at"].timestamp())
+
+
+def pick_speakers(chosen, main, found, system):
+    """Keep only speakers of the chosen system and Wi-Fi speakers. If none are left, use the main ones."""
+    other = {"Google": "Alexa", "Alexa": "Google"}[system]
+    def keep(ids):
+        out = []
+        for i in ids:
+            group = found.get(i, {}).get("group") or ("Alexa" if i.startswith("alexa:") else "")
+            if group != other:
+                out.append(i)
+        return out
+    return keep(chosen) or keep(main)
 
 
 def nearest(places, lat, lon):

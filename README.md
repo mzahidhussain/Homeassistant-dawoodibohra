@@ -33,7 +33,9 @@ Upload a file, or paste a link and the app saves its own copy. These links work:
 YouTube links can be added to the same list. YouTube plays them itself, so they only work on Google screens and TVs (not speaker-only devices, speaker groups, Sonos or Echo), need the internet, and may show adverts.
 
 ## Speakers
-Speakers must be in Home Assistant first. Google and Sonos usually are. For Alexa, open **Connect Alexa** on the Azan page. It has step-by-step sign-in help, including the one-time password (OTP), for phone and computer.
+Open **Speakers** on the Azan page and choose **Google** or **Alexa**. Only that system is shown and played. Wi-Fi speakers (Sonos, Bluesound, HEOS, WiiM, MusicCast, Bose SoundTouch and others that Home Assistant supports) work beside either one.
+
+The same page has step-by-step setup help for Google, Alexa (including the one-time password) and Wi-Fi speakers, for phone and computer.
 
 **Alexa limit:** Home Assistant can make an Echo speak, but cannot send it a recording from your home. For azan on an Echo, give the recording an *Alexa phrase*, which is what you would say to that Echo to play azan from a skill or music service. Recordings added from an https link and under 4 minutes are tried as a clip, but Amazon may refuse them.
 

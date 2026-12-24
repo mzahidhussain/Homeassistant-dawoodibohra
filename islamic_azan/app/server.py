@@ -128,7 +128,10 @@ class App:
                     results.append("%s: failed (%s)" % (phone, e))
             if item["speakers"] or item["kind"] != "events":
                 try:
-                    results += await self.player.play(item, audio, self.settings["tts_entity"])
+                    main = [] if item["kind"] == "events" else self.settings["speakers"]
+                    system = self.settings["system"]
+                    results += await self.player.play(item, audio, self.settings["tts_entity"],
+                                                      lambda found: core.pick_speakers(item["speakers"], main, found, system))
                 except Exception as e:
                     results.append("Failed: %s" % e)
         log.info("%s: %s", item["label"], results)
@@ -179,7 +182,7 @@ class App:
     async def h_scan(self, _):
         from zeroconf import ServiceStateChange
         from zeroconf.asyncio import AsyncServiceBrowser, AsyncServiceInfo, AsyncZeroconf
-        kinds, seen = {"_googlecast._tcp.local.": "Google", "_amzn-alexa._tcp.local.": "Alexa", "_amzn-wplay._tcp.local.": "Alexa", "_sonos._tcp.local.": "Sonos"}, set()
+        kinds, seen = {"_googlecast._tcp.local.": "Google", "_amzn-alexa._tcp.local.": "Alexa", "_amzn-wplay._tcp.local.": "Alexa", "_sonos._tcp.local.": "Wi-Fi"}, set()
         def on(zeroconf, service_type, name, state_change):
             if state_change is ServiceStateChange.Added:
                 seen.add((service_type, name))

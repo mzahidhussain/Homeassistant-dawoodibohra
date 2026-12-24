@@ -15,7 +15,7 @@ def feed(s, day, **t):
 class Fake:
     def __init__(self): self.calls = []; self.st = {"state": "off", "attributes": {"volume_level": 0.2}}
     async def speakers(self): return [{"id": "media_player.g", "group": "Google", "name": "G", "state": "off"},
-        {"id": "media_player.s", "group": "Sonos", "name": "S", "state": "off"},
+        {"id": "media_player.s", "group": "Wi-Fi", "platform": "sonos", "name": "S", "state": "off"},
         {"id": "alexa:d1", "group": "Alexa", "name": "E", "state": "on", "player": "", "announce": "notify.e_announce", "speak": "notify.e_speak"}]
     async def state(self, e): return self.st
     async def call(self, d, s, **k):
@@ -59,8 +59,16 @@ class Schedule(unittest.TestCase):
             self.assertEqual(core.youtube_id(u), "jNQXAC9IVRw")
         self.assertEqual(core.youtube_id("https://example.com/watch?v=jNQXAC9IVRw"), "")
 
+    def test_only_chosen_system_plays(self):
+        found = {"g": {"group": "Google"}, "alexa:e": {"group": "Alexa"}, "w": {"group": "Wi-Fi"}}
+        every = ["g", "alexa:e", "w"]
+        self.assertEqual(core.pick_speakers(every, [], found, "Google"), ["g", "w"])
+        self.assertEqual(core.pick_speakers(every, [], found, "Alexa"), ["alexa:e", "w"])
+        self.assertEqual(core.pick_speakers(["alexa:e"], ["g"], found, "Google"), ["g"])
+        self.assertEqual(core.pick_speakers(["alexa:gone"], [], {}, "Google"), [])
+
     def test_bad_settings(self):
-        for bad in ({"volume": 101}, {"surahs": [{"id": "surah1", "time": "25:00"}]}, {"location": {"latitude": 99, "longitude": 0, "name": "x", "timezone": "Europe/London"}}):
+        for bad in ({"volume": 101}, {"system": "Other"}, {"surahs": [{"id": "surah1", "time": "25:00"}]}, {"location": {"latitude": 99, "longitude": 0, "name": "x", "timezone": "Europe/London"}}):
             with self.assertRaises(ValueError): core.clean(bad)
 
 
